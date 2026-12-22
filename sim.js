@@ -414,12 +414,13 @@ function forecast(s, act, settled, idx = rivalIndex(s), base = baseFlow(s, settl
 const rich = t => { t.cash = Math.max(t.cash, 0) + 1e12; };
 function fcRoute(s, a, b, m, n, fare, how, settled, idx, base) { if (dist(a, b) > M[m].range || !pairOk(s, a, b)) return null; const ok = canGet(s, m, n, how, openFee(s, a, b)); const f = forecast(s, t => { if (ok) t.cash -= openFee(t, a, b); else rich(t); return addRoute(t, a, b, m, n, fare, how); }, settled, idx, base); f.res = f.c.R[f.got.id]; return f; }
 function fcPlane(s, rid, m, how, idx, base) { const ok = canGet(s, m, 1, how); return forecast(s, t => { if (!ok) rich(t); addPlane(t, rid, m, how); }, 0, idx, base).d; }
+// Best fare from here: look across the whole range first, because full planes and connections give the curve more than one peak
+function reprice(t, r, idx) { let b = r.fare, c = compute(t, idx); const at = x => { x = Math.round(x * 100) / 100; if (x < 0.6 || x > 1.8 || x === b) return; r.fare = x; const z = compute(t, idx); if (z.op > c.op + 1) { c = z; b = x; } }; const k = b;
+  for (const d of [-0.5, -0.38, -0.27, -0.18, -0.09, 0.1, 0.22]) at(k + d); for (const d of [0.05, 0.03, 0.02, 0.01]) { const o = b; at(o - d); at(o + d); } r.fare = b; return [b, c]; }
 // Adding seats changes the right fare, so the forecast resets it too. The caller applies the same fare.
-function fcAdd(s, rid, m, how, idx = rivalIndex(s), base = baseFlow(s, 0, idx)) { const t = clone(s); if (!canGet(s, m, 1, how)) rich(t); addPlane(t, rid, m, how); const r = t.routes.find(q => q.id === rid), keep = r.fare; let b = keep, v = compute(t, idx).op;
-  for (const d of [0.12, 0.06, 0.03]) { const c = b; for (const x of [c - d, c + d]) { const y = Math.round(x * 100) / 100; if (y < 0.6 || y > 1.8) continue; r.fare = y; const z = compute(t, idx).op; if (z > v + 1) { v = z; b = y; } } }
-  r.fare = b; const c = compute(t, idx); return { d: c.flow - base, fare: b, net: c.R[rid].net }; }
+function fcAdd(s, rid, m, how, idx = rivalIndex(s), base = baseFlow(s, 0, idx)) { const t = clone(s); if (!canGet(s, m, 1, how)) rich(t); addPlane(t, rid, m, how); const r = t.routes.find(q => q.id === rid), [b, c] = reprice(t, r, idx),    had = new Set(s.planes.filter(p => p.r === rid).map(p => p.id)), nu = t.planes.find(p => p.r === rid && !had.has(p.id)); return { d: c.flow - base, fare: b, net: c.R[rid].net, share: c.P[nu.id].net, load: c.R[rid].load, flow: c.flow, was: base, price: c.R[rid].fare }; }
 // What one plane is really worth: cash flow now, less cash flow with it parked and its costs gone
-function worthOf(s, pid, idx = rivalIndex(s)) { const t = clone(s), p = t.planes.find(p => p.id === pid); const now = compute(s, idx); t.planes = t.planes.filter(q => q !== p); const c = compute(t, idx), pay = now.P[pid].pay; return now.op - c.op - pay; }
+function worthOf(s, pid, idx = rivalIndex(s)) { const t = clone(s), p = t.planes.find(p => p.id === pid); const now = compute(s, idx); t.planes = t.planes.filter(q => q !== p); const pay = now.P[pid].pay, r = t.routes.find(q => q.id === p.r), v = r ? reprice(t, r, idx)[1].op : compute(t, idx).op; return now.op - v - pay; }
 const fcHub = (s, c) => forecast(s, t => { t.hubs = [...hubsOf(t), c]; }, 1).d;
 const fcMove = (s, pid, rid, idx, base) => forecast(s, t => { t.planes.find(p => p.id === pid).r = rid; }, 1, idx, base).d;
 function fcTrade(s, pid, m, how, idx, base) { return forecast(s, t => { const p = t.planes.find(p => p.id === pid); if (!tradeQuote(t, p, m, how).ok) rich(t); trade(t, p, m, how); }, 1, idx, base).d; }
