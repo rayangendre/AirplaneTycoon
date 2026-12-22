@@ -321,7 +321,7 @@ const upfront = (s, m, how) => how === 'cash' ? costOf(s, m) : how === 'loan' ? 
 function weekly(s, m, how) { return how === 'cash' ? 0 : how === 'lease' ? rent(s, m) : pmt(s, 0.8 * costOf(s, m)); }
 const usedAge = (s, m) => ((offer(s, m) || {}).age || 0) * YR;
 const canGet = (s, m, n, how, extra = 0) => { const k = Math.max(0, n - s.planes.filter(p => !p.r && p.m === m).length); if (k && !offer(s, m)) return false; const c = costOf(s, m); return s.cash >= k * upfront(s, m, how) + extra && (how !== 'lease' || leased(s) + k * c <= leaseCap(s)) && (how !== 'loan' || debt(s) + 0.8 * k * c <= creditLimit(s) + 0.72 * k * worth(m, usedAge(s, m))); };
-function mkPlane(s, m, rid, how) { const o = offer(s, m); const p = { id: s.nid++, m, r: rid, age: o.age * YR, wear: o.used ? 0.3 : 0, out: 0 }; if (how === 'lease') { p.lease = 1; p.rent = o.price * 0.0030; } return p; }
+function mkPlane(s, m, rid, how) { const o = offer(s, m) || { used: 1, age: 22, price: M[m].price * 0.5 }; const p = { id: s.nid++, m, r: rid, age: o.age * YR, wear: o.used ? 0.3 : 0, out: 0 }; if (how === 'lease') { p.lease = 1; p.rent = o.price * 0.0030; } return p; }
 function getPlane(s, m, rid, how) { const c = costOf(s, m), up = upfront(s, m, how), p = mkPlane(s, m, rid, how); if (how === 'loan') borrow(s, 0.8 * c, 10, p.id); s.cash -= how === 'lease' ? up : c; s.planes.push(p); return p; }
 // Trade-in: the old plane's value goes straight toward the new one, so it can cover the whole deposit
 function tradeQuote(s, p, m, how) { const o = offer(s, m); if (!o) return null; const v = planeValue(p), fee = dropFee(p), c = o.price, down = Math.max(0, 0.2 * c - v), loan = how === 'loan' ? Math.max(0, c - v - down) : 0;

@@ -79,7 +79,7 @@ input[type=text]{width:100%;height:48px;font-size:18px;background:var(--soft);bo
 </style>
 <button id="plus" data-do="pickhub" hidden>+ New route</button><div id="pop" hidden></div>
 <section id="dock" aria-label="Controls"><button id="strip" data-do="tab" data-t="home"></button><div id="sheet"></div><nav id="tabs" hidden></nav></section>
-<script src="land.js"></script><script src="starts.js"></script><script src="sim.js"></script>
+<script>window.VER="e4463a"</script><script src="land.js"></script><script src="starts.js"></script><script src="sim.js"></script>
 <script>{
 const $=q=>document.querySelector(q),S=Sim,C=S.C,cv=$('#map'),G0=cv.getContext('2d'),LA=document.createElement('canvas'),LB=document.createElement('canvas'),GA=LA.getContext('2d'),GB=LB.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)');
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -303,7 +303,7 @@ money(){const lim=S.creditLimit(s),D=S.debt(s),cr=S.credit(s),room=lim-D,h=s.his
  <h3>Debt</h3>${nums([[money(D),'owed'],[cr.grade,'credit grade'],[(cr.rate*100).toFixed(1)+'%','rate on new loans']])}<p class="dim">${room>0?`The bank will lend ${money(room)} more. Limits shrink in a recession.`:'The bank won\'t lend you more right now.'}</p><div class="btns"><button class="alt" data-do="loan" data-n="${amt}" ${room<amt?'disabled':''}>Borrow ${money(amt)}</button><button class="alt" data-do="loan" data-n="${-amt}" ${D>1&&s.cash>=Math.min(amt,D)?'':'disabled'}>Repay ${money(Math.min(amt,D||amt))}</button></div>
  <h3>Conditions</h3>${nums([[mood(),`demand at ${Math.round(s.eco*100)}%`],[Math.round(s.fuel*100)+'%','of normal fuel price'],[Math.round(s.rep),'reputation']])}
  <h3>Goals</h3>${S.goals(s).map(x=>{const[a,b]=x.f(s,res),done=s.goals[x.id];return`<div style="margin:10px 0"><div class="lab" style="margin:0"><span>${x.t}</span><span class="${done?'good':'dim'}">${done?Yr(done):x.pay?money(x.pay):x.id==='dyn'?s.sc==='daily'?'Score':'Win':''}</span></div><div class="bar"><i style="width:${done?100:Math.min(100,a/b*100)}%"></i></div></div>`}).join('')}
- <div class="btns"><button class="alt" data-do="reset">${sure==='reset'?'Tap again to erase this airline':'Give up this airline'}</button><button class="alt" data-do="menu">All scenarios</button><button class="alt" data-do="copy">Copy save code</button></div>`},
+ <div class="btns"><button class="alt" data-do="reset">${sure==='reset'?'Tap again to erase this airline':'Give up this airline'}</button><button class="alt" data-do="menu">All scenarios</button><button class="alt" data-do="copy">Copy save code</button></div><p class="dim" id="ver" style="font-size:13px;margin-top:12px">${window.VER?`Version ${window.VER}`:''}</p>`},
 over(){return`<h2>Grounded in ${Yr(s.week)}</h2><p style="margin-top:6px">You ran out of cash and planes to sell. You flew ${num(s.pax)} passengers and peaked at ${money(Math.max(0,...s.hist.map(x=>x[1])))}.</p><button class="go" data-do="restart">Start again</button>`},
 time(){return`<h2>Out of time</h2><p style="margin-top:6px">${S.sc(s).medals[2]} years are up and the goal isn't met: ${S.sc(s).goal.t.toLowerCase()}. You can keep flying without a medal.</p><button class="go" data-do="home">Keep flying</button><div class="btns"><button class="alt" data-do="restart">Try again</button></div>`},
 win(){const m=S.medalAt(s,s.goals.dyn-(s.t0||0));return`<h2>${m?m+' medal':'You did it'}</h2><p style="margin-top:6px">${esc(s.name)} finished ${S.sc(s).name} in ${Yr(s.goals.dyn)} on ${S.DIFF[s.diff].name}, worth ${money(S.netWorth(s))} with ${s.planes.length} planes.</p><button class="go" data-do="menu">Pick another scenario</button><div class="btns"><button class="alt" data-do="home">Keep flying</button></div>`}};
@@ -427,6 +427,6 @@ function boot(d){d=d||{};if(d.draft)draft={...draft,...d.draft};if(!okTail(draft
 window.claude?.hot?.snapshot?.(()=>({s,draft}));
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
 }</script><script>
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{try{if(!localStorage.getItem('offline-ok')){localStorage.setItem('offline-ok','1');const p=document.createElement('p');p.textContent='Saved for offline play.';document.querySelector('#toast').append(p);setTimeout(()=>p.remove(),4000)}}catch{}}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r?.update().catch(()=>{})});r?.update().catch(()=>{});return navigator.serviceWorker.ready}).then(()=>{try{if(!localStorage.getItem('offline-ok')){localStorage.setItem('offline-ok','1');const p=document.createElement('p');p.textContent='Saved for offline play.';document.querySelector('#toast').append(p);setTimeout(()=>p.remove(),4000)}}catch{}}).catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 </script></body></html>
