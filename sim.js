@@ -181,7 +181,9 @@ const SCN = {
     city: c => c.tag === 'I' || ['MIA', 'ATL', 'JFK', 'BOS', 'YYZ', 'ORD', 'DFW', 'CUN', 'PTY', 'BOG'].includes(c.id), pair: (s, a, b) => isl(a) || isl(b), water: 1, dem: 1.4, d24: 1.12, cash: 0.55, rcash: 4e7, pace: 0.48, medals: [6, 11, 18],
     pool: [['Coral Wing', 'MIA', 1], ['Conch Hopper', 'NAS', 0], ['Mango Jet', 'PUJ', 0], ['Blue Lagoon Air', 'MBJ', 1], ['Trade Wind Air', 'SJU', 2]], n: 3,
     goal: { t: 'Link all 16 islands and stay cash positive for a year', f: s => { const n = [...cities(s)].filter(isl).length; return n < 16 || !s.routes.length ? [s.routes.length ? n / 2 : 0, 16] : [8 + Math.min(52, s.inrow || 0) / 6.5, 16]; } } },
-  legacy: { name: 'Fallen giant', tag: 'Rescue a major airline', blurb: 'Take over a huge old airline in Chicago with aging planes, badly priced routes, a poor name and crushing debt. Pay off every loan and finish in the top three.', models: MAIN, hub: 'ORD', file: 1, dem: 1.035, medals: [9, 13, 20],
+  daily: { name: 'Daily challenge', tag: 'New every day, 3 years', blurb: '', models: MAIN, days: 156, medals: [3, 3, 3], hubs: ['SFO', 'JFK', 'LHR', 'CDG', 'IST', 'DXB', 'SIN', 'HND', 'ORD', 'FRA', 'ICN', 'LAX', 'HKG', 'MAD', 'BKK'],
+    goal: { t: 'Be worth as much as you can after 3 years', open: 1, f: s => [Math.min(156, elapsed(s)), 156] } },
+  legacy: { name: 'Fallen giant', tag: 'Rescue a major airline', blurb: 'Take over a huge old airline in Chicago with aging planes, badly priced routes, a poor name and crushing debt. Pay off every loan and finish in the top three.', models: MAIN, hub: 'ORD', file: 1, dem: 1.035, medals: [7, 11, 18],
     goal: { t: 'Clear all debt while in the top three', f: (s, c) => { const D = debt(s), p = Math.max(0, 1 - D / s.debt0); return [D < 1 && rank(s, c) <= 3 ? 100 : Math.min(97, p * 100), 100]; } } },
   connector: { name: 'Superconnector', tag: 'One hub, whole world', blurb: 'Run a wealthy flag carrier from Dubai. Every route must start there, so your money comes from passengers changing planes.', rule: 'Every route must start in Dubai.', models: MAIN, hub: 'DXB', file: 1, dem: 1.02, pair: (s, a, b) => a === 'DXB' || b === 'DXB', medals: [5, 8, 13],
     goal: { t: 'Connect 60,000 passengers a week in Dubai', f: (s, c) => [c.connPax, 60000] } } };
@@ -197,14 +199,14 @@ const onSale = s => MODELS.filter(m => allowed(s, m) && m.from <= s.week && s.we
 const rivSale = s => MODELS.filter(m => m.core && sc(s).models.includes(m.series) && m.from <= s.week && s.week < m.riv);
 const rivLatest = (s, series, d = 0) => rivSale(s).filter(m => m.series === series && m.range >= d).pop();
 // What you'd get today: factory new, or second-hand once production has ended
-function offer(s, id) { const m = M[id]; if (!m || !allowed(s, m) || m.from > s.week) return null; if (s.week < m.until) return { age: 0, price: m.price };
+function offer(s, id) { const m = M[id]; if (!m || !allowed(s, m) || m.from > s.week) return null; if (s.tw === 'small' && m.seats > 130) return null; if (s.week < m.until) return s.tw === 'used' ? null : { age: 0, price: m.price * (s.off > s.week ? 0.9 : 1) };
   const age = Math.max(5, Math.floor((s.week - m.until) / YR) + 1); return age > 22 ? null : { used: 1, age, price: m.price * Math.exp(-0.03 * age) }; }
 const market = s => MODELS.filter(m => offer(s, m.id));
 const latest = (s, series, d = 0) => onSale(s).filter(m => m.series === series && m.range >= d).pop() || (NEXT[series] ? latest(s, NEXT[series], d) : undefined);
 const RAD = Math.PI / 180, ELAST = 3, Y24 = 0.915, CROSS = 3.4, DEMAND_K = 270, MAXAGE = 25 * YR;
-const DIFF = { easy: { name: 'Relaxed', cash: 6e7, riv: 1.16, dem: 1.2 }, normal: { name: 'Standard', cash: 4.5e7, riv: 1.07, dem: 1.09 }, hard: { name: 'Cutthroat', cash: 3.8e7, riv: 1.01, dem: 1.02 } };
+const DIFF = { easy: { name: 'Relaxed', cash: 6e7, riv: 1.2, dem: 1.2 }, normal: { name: 'Standard', cash: 4.5e7, riv: 1.1, dem: 1.09 }, hard: { name: 'Cutthroat', cash: 3.8e7, riv: 1.01, dem: 1.02 } };
 const MX = [{ name: 'Lean', cost: 0.72, brk: 2.4 }, { name: 'Standard', cost: 1, brk: 1 }, { name: 'Careful', cost: 1.28, brk: 0.4 }];
-const CROWD = 0.5, PACE = { easy: 0.7, normal: 1, hard: 1.35 };
+const CROWD = 0.5, PACE = { easy: 0.55, normal: 0.8, hard: 1.2 };
 const SVC = [{ name: 'Basic', pax: 3, rep: 36 }, { name: 'Standard', pax: 9, rep: 55 }, { name: 'Premium', pax: 21, rep: 74 }];
 
 const dcache = {}, bcache = {};
@@ -220,8 +222,11 @@ const refFare = (s, d) => (35 + 1.1 * Math.pow(d, 0.7)) * yieldAt(s);
 function baseDemand(a, b, sea) { const k = pk(a, b) + (sea || ''); if (bcache[k]) return bcache[k]; const d = dist(a, b);
   return bcache[k] = DEMAND_K * Math.pow(C[a].mass * C[b].mass, 0.7) * (1 - Math.exp(-((d / (sea ? 110 : 400)) ** 2))) * Math.pow(1000 / (1000 + d), 0.6); }
 function cityMod(s, id) { let m = 1; for (const e of s.events) if (e.city === id) m *= e.mult; return m; }
-const demand = (s, a, b) => baseDemand(a, b, sc(s).water) * (sc(s).dem || 1) * (s.era === 2024 && sc(s).d24 || 1) * cityMod(s, a) * cityMod(s, b) * (1 + 0.025 * clock(s) / YR) * s.eco * DIFF[s.diff].dem;
+const demand = (s, a, b) => baseDemand(a, b, sc(s).water) * (sc(s).dem || 1) * (s.era === 2024 && sc(s).d24 || 1) * cityMod(s, a) * cityMod(s, b) * (1 + 0.025 * clock(s) / YR) * s.eco * DIFF[s.diff].dem * (s.tw === 'boom' ? 1.25 : 1);
 function flights(m, d) { const block = d / M[m].speed + 0.5, turn = d < 3000 ? 0.75 : 1.5; return 7 * 18 / (2 * (block + turn)); }
+const perk = (s, id) => s.perk && s.perk[id] || 0;
+// your own running cost: perks and hubs lower it, a daily twist can raise it
+const myCost = (s, m, d, age, hub) => M[m].km * d * ageKm(age) * (0.55 + 0.45 * s.fuel * (1 - 0.08 * perk(s, 'fuel')) * (s.tw === 'fuel' ? 1.45 : 1)) + M[m].fix * (1 - 0.12 * perk(s, 'crew')) * (hub ? 0.85 : 1);
 const ageKm = w => 1 + 0.011 * w / YR, ageUp = w => 1 + 0.09 * Math.max(0, w / YR - 4) + 0.006 * Math.max(0, w / YR - 10) ** 2;
 const flightCost = (s, m, d, age = 0) => M[m].km * d * ageKm(age) * (0.55 + 0.45 * s.fuel) + M[m].fix;
 const ramp = age => Math.min(1, 0.5 + age * 0.03);
@@ -240,16 +245,16 @@ function alloc(D, E) { let W = 0, F = 0, e = 0;
 function rivalEntry(rv, r) { const f = flights(r.m, dist(r.a, r.b)) * r.n * 0.95; return { who: rv.id, f, cap: f * M[r.m].seats, q: quality(rv.rep) * ramp(r.age), fare: r.fare }; }
 function rivalIndex(s) { const o = {}; for (const rv of s.rivals) for (const r of rv.routes) { const k = pk(r.a, r.b); (o[k] = o[k] || []).push(rivalEntry(rv, r)); } return o; }
 
-const upkeep = (s, p) => M[p.m].up * ageUp(p.age) * MX[s.mx].cost;
+const MGRFEE = 1500, upkeep = (s, p) => M[p.m].up * ageUp(p.age) * MX[s.mx].cost * (1 - 0.1 * perk(s, 'shop'));
 const rent = (s, m) => (offer(s, m) || M[m]).price * 0.0030, rentOf = p => p.lease ? p.rent || M[p.m].price * 0.0030 : 0;
 function compute(s, idx = rivalIndex(s)) {
-  const R = {}, at = {}, direct = new Set(), by = {}, svc = SVC[s.svc].pax, q0 = quality(s.rep);
+  const R = {}, at = {}, direct = new Set(), by = {}, svc = SVC[s.svc].pax, q0 = quality(s.rep) * (1 + 0.06 * perk(s, 'loyal')), H = new Set(hubsOf(s));
   for (const p of s.planes) (by[p.r] = by[p.r] || []).push(p);
   for (const r of s.routes) {
-    const d = dist(r.a, r.b), ps = by[r.id] || []; let f = 0, cap = 0, cost = 9000, up = 0, out = 0;
+    const d = dist(r.a, r.b), ps = by[r.id] || [], near = touch(s, r.a, r.b); let f = 0, cap = 0, cost = 9000, up = 0, out = 0;
     for (const p of ps) { up += upkeep(s, p) + rentOf(p); if (p.out > 0) { out++; continue; }
-      const n = flights(p.m, d); f += n; cap += n * M[p.m].seats; cost += 2 * n * flightCost(s, p.m, d, p.age); }
-    const me = { who: 0, f, cap, q: q0 * ramp(r.age), fare: r.fare }, E = alloc(demand(s, r.a, r.b), [me, ...(idx[pk(r.a, r.b)] || []).map(x => ({ ...x }))]);
+      const n = flights(p.m, d); f += n; cap += n * M[p.m].seats; cost += 2 * n * myCost(s, p.m, d, p.age, near); }
+    const me = { who: 0, f, cap, q: q0 * (near ? 1.08 : 1) * ramp(r.age), fare: r.fare }, E = alloc(demand(s, r.a, r.b), [me, ...(idx[pk(r.a, r.b)] || []).map(x => ({ ...x }))]);
     const tot = E.reduce((t, x) => t + x.got, 0), fare = refFare(s, d) * r.fare;
     R[r.id] = { d, f, cap, want: me.want, local: me.got, conn: 0, wantConn: 0, left: cap - me.got, fare, rev: 2 * me.got * fare, cost: cost + up, share: f / (f + 4), n: ps.length, out, mk: tot ? me.got / tot : 0,
       comp: E.slice(1).map(x => ({ who: x.who, mk: tot ? x.got / tot : 0, fare: x.fare * refFare(s, d) })) };
@@ -263,11 +268,11 @@ function compute(s, idx = rivalIndex(s)) {
       const x = L[i][1], y = L[j][1]; if (direct.has(x + y)) continue;
       const r1 = L[i][0], r2 = L[j][0], d = dist(x, y), t = R[r1.id].d + R[r2.id].d, det = t / d;
       if (det > 1.7 || d < 500) continue;
-      const k = pk(x, y); if (!best[k] || best[k].det > det) best[k] = { x, y, r1, r2, d, det, h, k };
+      const k = pk(x, y), z = det - (H.has(h) ? 0.4 : 0); if (!best[k] || best[k].z > z) best[k] = { z, x, y, r1, r2, d, det, h, k };
     } }
   let connPax = 0, connCost = 0; const hubs = {};
   const list = Object.values(best).map(c => { const A = R[c.r1.id], B = R[c.r2.id]; c.fare = 0.75 * (A.fare + B.fare);
-    c.want = demand(s, c.x, c.y) * (idx[c.k] ? 0.3 : 0.6) * q0 * (1.7 - c.det) / 0.7 * Math.min(A.share, B.share) * Math.min(ramp(c.r1.age), ramp(c.r2.age)) * Math.min(1.5, elastic(c.fare / refFare(s, c.d)));
+    c.want = demand(s, c.x, c.y) * (idx[c.k] ? 0.5 : 1) * (H.has(c.h) ? 0.85 : 0.3) * (1 + 0.25 * perk(s, 'conn')) * q0 * (1.7 - c.det) / 0.7 * Math.min(A.share, B.share) * Math.min(ramp(c.r1.age), ramp(c.r2.age)) * Math.min(1.5, elastic(c.fare / refFare(s, c.d)));
     return c; }).sort((p, q) => q.fare - p.fare);
   for (const c of list) { const A = R[c.r1.id], B = R[c.r2.id]; A.wantConn += c.want; B.wantConn += c.want;
     const x = Math.min(c.want, A.left, B.left); if (x <= 0) continue;
@@ -278,10 +283,10 @@ function compute(s, idx = rivalIndex(s)) {
   const P = {};
   for (const r of s.routes) { const q = R[r.id], ps = by[r.id] || [], fly = ps.filter(p => !(p.out > 0)).length || 1;
     for (const p of ps) { const own = upkeep(s, p) + rentOf(p); if (p.out > 0) { P[p.id] = { profit: -own, load: 0, f: 0, pax: 0 }; continue; }
-      const n = flights(p.m, q.d), k = n * M[p.m].seats / q.cap, pax = 2 * (q.local + q.conn) * k; P[p.id] = { profit: q.rev * k - 2 * n * flightCost(s, p.m, q.d, p.age) - svc * pax - own - 9000 / fly, load: q.load, f: n, pax }; } }
+      const n = flights(p.m, q.d), k = n * M[p.m].seats / q.cap, pax = 2 * (q.local + q.conn) * k; P[p.id] = { profit: q.rev * k - 2 * n * myCost(s, p.m, q.d, p.age, touch(s, r.a, r.b)) - svc * pax - own - 9000 / fly, load: q.load, f: n, pax }; } }
   for (const p of by[null] || []) P[p.id] = { profit: -upkeep(s, p) * 0.4 - rentOf(p), load: 0, f: 0, pax: 0 };
   const idle = (by[null] || []).reduce((t, p) => t + upkeep(s, p) * 0.4 + rentOf(p), 0);
-  const hq = 3e4 + 7e3 * s.routes.length + 1700 * s.planes.length ** 1.5;
+  const hq = 3e4 + 7e3 * s.routes.length + 1700 * s.planes.length ** 1.5 + hubWeek(s) * (hubsOf(s).length - 1) + (s.mgr ? MGRFEE * s.routes.length * ((s.mgr.renew ? 1 : 0) + (s.mgr.trim ? 1 : 0)) : 0);
   let interest = s.cash < 0 ? -s.cash * 0.15 / YR : 0, principal = 0; for (const l of s.loans) { const i = l.left * l.rate / YR; interest += i; principal += Math.min(l.left, l.pay - i); }
   const profit = rev - cost - idle - hq - interest;
   // Take-home: after head-office costs and the payments on the planes that fly it
@@ -291,16 +296,23 @@ function compute(s, idx = rivalIndex(s)) {
   return { R, P, hubs, connPax, pax: pax + connPax, rev, routeCost: cost, idle, hq, interest, principal, op: rev - cost - idle - hq, profit, flow: profit - principal };
 }
 const cities = s => { const o = new Set([s.hub]); for (const r of s.routes) o.add(r.a).add(r.b); return o; };
+// Hubs: unlimited routes, cheaper ground handling, more loyal flyers and far better connections. Elsewhere you get three gates.
+const GATES = 3, hubsOf = s => s.hubs || [s.hub], isHub = (s, c) => hubsOf(s).includes(c), touch = (s, a, b) => isHub(s, a) || isHub(s, b);
+const routesAt = (s, c) => s.routes.reduce((n, r) => n + (r.a === c || r.b === c), 0);
+const fullGate = (s, a, b) => [a, b].find(c => !isHub(s, c) && routesAt(s, c) >= GATES), small = s => !!sc(s).cash, hubStep = s => small(s) ? 4 : 8, hubMax = s => Math.min(6, 1 + Math.floor(s.routes.length / hubStep(s)));
+const hubCost = (s, c) => perk(s, 'freehub') ? 0 : (1.2e7 + 4e6 * Math.sqrt(C[c].mass)) * (small(s) ? 0.12 : 1), hubWeek = s => small(s) ? 1.2e4 : 9e4;
+const hubWhy = (s, c) => isHub(s, c) ? 'It is already a hub' : routesAt(s, c) < 3 ? `Needs 3 routes here, you have ${routesAt(s, c)}` : hubsOf(s).length >= hubMax(s) ? `Your next hub unlocks at ${hubsOf(s).length * hubStep(s)} routes` : s.cash < hubCost(s, c) ? 'Not enough cash' : '';
+function openHub(s, c) { if (hubWhy(s, c)) return false; s.cash -= hubCost(s, c); if (perk(s, 'freehub')) s.perk = { ...s.perk, freehub: 0 }; s.hubs = [...hubsOf(s), c]; return true; }
 const openFee = (s, a, b) => { const have = cities(s); return 4e5 + [a, b].reduce((t, c) => t + (have.has(c) ? 0 : 4e5 + 2e5 * Math.sqrt(C[c].mass)), 0); };
 const worth = (m, age) => M[m].price * 0.88 * Math.exp(-0.095 * age / YR);
 const planeValue = p => p.lease ? 0 : worth(p.m, p.age);
 const fleetValue = s => s.planes.reduce((t, p) => t + planeValue(p), 0);
 const debt = s => s.loans.reduce((t, l) => t + l.left, 0);
 const netWorth = s => s.cash + fleetValue(s) - debt(s);
-const creditLimit = s => Math.max(0, 1.5e7 + 0.72 * fleetValue(s) * Math.min(1, 0.35 + 0.65 * s.eco) + 0.8 * Math.max(0, s.cash));
+const creditLimit = s => s.tw === 'noloan' ? 0 : Math.max(0, 1.5e7 + 0.72 * fleetValue(s) * Math.min(1, 0.35 + 0.65 * s.eco) + 0.8 * Math.max(0, s.cash));
 const leased = s => s.planes.reduce((t, p) => t + (p.lease ? (p.rent ? p.rent / 0.0030 : M[p.m].price) : 0), 0), leaseCap = s => 5e7 + 0.9 * Math.max(0, netWorth(s));
 function credit(s) { const a = Math.max(1, fleetValue(s) + Math.max(0, s.cash)), l = debt(s) / a; const i = l < 0.12 ? 0 : l < 0.3 ? 1 : l < 0.48 ? 2 : l < 0.65 ? 3 : 4;
-  return { grade: ['AAA', 'A', 'BBB', 'BB', 'CCC'][i], rate: s.base + [0.012, 0.02, 0.034, 0.055, 0.09][i], lev: l }; }
+  return { grade: ['AAA', 'A', 'BBB', 'BB', 'CCC'][i], rate: Math.max(0.012, s.base + [0.012, 0.02, 0.034, 0.055, 0.09][i] - 0.01 * perk(s, 'bank')), lev: l }; }
 function borrow(s, n, years = 6, plane) { const rate = credit(s).rate, i = rate / YR, N = years * YR, l = { left: n, rate, pay: n * i / (1 - Math.pow(1 + i, -N)) }; if (plane) l.p = plane; s.loans.push(l); s.cash += n; }
 function repay(s, n) { s.loans.sort((a, b) => b.rate - a.rate); for (const l of s.loans) { const x = Math.min(l.left, n); l.pay *= l.left ? (l.left - x) / l.left : 0; l.left -= x; s.cash -= x; n -= x; } s.loans = s.loans.filter(l => l.left > 1); }
 // Three ways to get a plane: own it, borrow 80% over 10 years, or lease
@@ -309,8 +321,8 @@ const upfront = (s, m, how) => how === 'cash' ? costOf(s, m) : how === 'loan' ? 
 function weekly(s, m, how) { return how === 'cash' ? 0 : how === 'lease' ? rent(s, m) : pmt(s, 0.8 * costOf(s, m)); }
 const usedAge = (s, m) => ((offer(s, m) || {}).age || 0) * YR;
 const canGet = (s, m, n, how, extra = 0) => { const k = Math.max(0, n - s.planes.filter(p => !p.r && p.m === m).length); if (k && !offer(s, m)) return false; const c = costOf(s, m); return s.cash >= k * upfront(s, m, how) + extra && (how !== 'lease' || leased(s) + k * c <= leaseCap(s)) && (how !== 'loan' || debt(s) + 0.8 * k * c <= creditLimit(s) + 0.72 * k * worth(m, usedAge(s, m))); };
-function mkPlane(s, m, rid, how) { const o = offer(s, m), p = { id: s.nid++, m, r: rid, age: o.age * YR, wear: o.used ? 0.3 : 0, out: 0 }; if (how === 'lease') { p.lease = 1; p.rent = rent(s, m); } return p; }
-function getPlane(s, m, rid, how) { const p = mkPlane(s, m, rid, how), c = costOf(s, m); if (how === 'loan') borrow(s, 0.8 * c, 10, p.id); s.cash -= how === 'lease' ? upfront(s, m, how) : c; s.planes.push(p); return p; }
+function mkPlane(s, m, rid, how) { const o = offer(s, m); const p = { id: s.nid++, m, r: rid, age: o.age * YR, wear: o.used ? 0.3 : 0, out: 0 }; if (how === 'lease') { p.lease = 1; p.rent = o.price * 0.0030; } return p; }
+function getPlane(s, m, rid, how) { const c = costOf(s, m), up = upfront(s, m, how), p = mkPlane(s, m, rid, how); if (how === 'loan') borrow(s, 0.8 * c, 10, p.id); s.cash -= how === 'lease' ? up : c; s.planes.push(p); return p; }
 // Trade-in: the old plane's value goes straight toward the new one, so it can cover the whole deposit
 function tradeQuote(s, p, m, how) { const o = offer(s, m); if (!o) return null; const v = planeValue(p), fee = dropFee(p), c = o.price, down = Math.max(0, 0.2 * c - v), loan = how === 'loan' ? Math.max(0, c - v - down) : 0;
   const up = fee + (how === 'cash' ? c - v : how === 'loan' ? down - Math.max(0, v - c) : 8 * rent(s, m) - v), wk = how === 'loan' ? pmt(s, loan) : how === 'lease' ? rent(s, m) : 0;
@@ -352,7 +364,7 @@ function rivalThink(s, rv, idx, say, rnd) {
     if (b < 0 && r.age > 26) { r.bad = (r.bad || 0) + 1; if (r.bad > 3) { sell(r, 1); r.n--; r.bad = 0; if (!r.n) { rv.routes.splice(rv.routes.indexOf(r), 1); (rv.no = rv.no || {})[pk(r.a, r.b)] = s.week + 104; if (mine(r)) say(`${rv.name} has quit ${r.a}–${r.b}.`, 'good'); } } } else r.bad = 0;
     if (r.old > 15 * YR && r.n) { const m = rivLatest(s, M[r.m].series, dist(r.a, r.b)), c = m ? r.n * (m.price * 0.94 - worth(r.m, r.old)) : 0; if (m && rv.cash + Math.max(0, 0.6 * rivFleet(rv) - rv.debt) > c) { rv.cash -= c; r.m = m.id; r.old = 0; } } }
   const power = () => rv.cash + Math.max(0, 0.6 * rivFleet(rv) * Math.min(1, s.eco) - rv.debt);
-  const room = 5 + (rv.wk || 0) * (0.075 + 0.00007 * (rv.wk || 0)) * (sc(s).pace || 1) * PACE[s.diff] * Math.min(1, s.eco + 0.05) + Math.max(0, s.planes.length - 30) * 0.12 * PACE[s.diff];
+  const room = 5 + (rv.wk || 0) * (0.075 + 0.00007 * (rv.wk || 0)) * (sc(s).pace || 1) * PACE[s.diff] * Math.min(1, s.eco + 0.05) + Math.max(0, s.planes.length - 40) * 0.05 * PACE[s.diff];
   for (let go = 0; go < 2 && rivPlanes(rv) < room; go++) { const have = rv.routes.reduce((o, r) => (o[r.a] = (o[r.a] || 0) + 1, o[r.b] = (o[r.b] || 0) + 1, o), {}), from = [rv.hub, ...Object.keys(have).filter(c => c !== rv.hub).sort((a, b) => have[b] * C[b].mass - have[a] * C[a].mass).slice(0, Math.min(6, 1 + Math.floor(rv.routes.length / 6)))];
     let best = null; const sale = rivSale(s).filter(m => rivLatest(s, m.series) === m && m.price * 0.35 < power());
     for (const a of from) for (const c of map(s)) { if (c.id === a || (from.length > 3 && rnd() < 0.5) || (s.sc && !rivalOk(s, a, c.id))) continue; const ex = rv.routes.find(r => pk(r.a, r.b) === pk(a, c.id)), o = oth(a, c.id), d = dist(a, c.id);
@@ -363,7 +375,7 @@ function rivalThink(s, rv, idx, say, rnd) {
   if (rv.cash < 0) { rv.debt -= rv.cash; rv.cash = 0; } else if (rv.debt) { const x = Math.min(rv.debt, rv.cash * 0.3); rv.debt -= x; rv.cash -= x; }
 }
 // Rivals notice success: once you're established they go after your best routes, undercutting your fare
-const HUNTSC = { legacy: 0.35, islands: 0.4, regional: 0.8 }, HUNT = { easy: 0.16, normal: 0.25, hard: 0.42 };
+const HUNTSC = { legacy: 0.35, islands: 0.4, regional: 0.8 }, HUNT = { easy: 0.05, normal: 0.11, hard: 0.28 };
 function rivalHunt(s, rv, idx, top, say, rnd) {
   if (elapsed(s) < 60 || s.planes.length < 14 || s.eco < 0.88 || rnd() > HUNT[s.diff] * (HUNTSC[s.sc] || 1) * Math.min(1, (s.planes.length - 8) / 60)) return;
   const T = top.filter(r => r.age > 26 && rivalOk(s, r.a, r.b) && !rv.routes.some(q => pk(q.a, q.b) === pk(r.a, r.b)) && !((rv.no || {})[pk(r.a, r.b)] > s.week)).slice(0, 8); if (!T.length) return;
@@ -380,15 +392,15 @@ function takeover(s, id) { const rv = s.rivals.find(r => r.id === id), c = buyou
 
 function newGame(name, hub, color, diff = 'normal', id = 'founder', year = 2024) { const Z = SCN[id], w0 = (year - Y0) * YR;
   if (Z.file && root.STARTS) { const s = JSON.parse(JSON.stringify(root.STARTS[id])); s.cash *= DIFF[diff].cash / DIFF.normal.cash; return Object.assign(s, { name, color, diff }); }
-  const s = { v: 2, sc: id, name, hub, color, diff, era: year < 2000 ? 1990 : 2024, week: w0, t0: w0, e0: w0, cash: DIFF[diff].cash * (Z.cash || 1), loans: [], base: 0.045, eco: 1, ecoT: 1.04, cyc: 190, fuel: 1, fuelT: 1, rep: 50, mx: 1, svc: 1, pay: 'loan', routes: [], planes: [], events: [], news: [], hist: [], rivals: [], entry: [], pax: 0, conn: 0, nid: 1, goals: {}, top: 0, over: false };
+  const s = { v: 2, sc: id, name, hub, color, diff, era: year < 2000 ? 1990 : 2024, week: w0, t0: w0, e0: w0, cash: DIFF[diff].cash * (Z.cash || 1), loans: [], base: 0.045, eco: 1, ecoT: 1.04, cyc: 190, fuel: 1, fuelT: 1, rep: 50, mx: 1, svc: 1, pay: 'loan', routes: [], planes: [], events: [], news: [], hist: [], rivals: [], hubs: [hub], lf: 1, entry: [], pax: 0, conn: 0, nid: 1, goals: {}, top: 0, over: false };
   for (const p of pickRivals(s)) mkRival(s, p, Z.rcash || 7e7); return s; }
 // Saves from the first prototype keep their airline and gain the new world around it
 const known = m => M[m] ? m : MODELS.filter(x => m.startsWith(x.series)).pop().id;
-function upgrade(o) { if (!o) return o; for (const x of [...o.planes, ...(o.rivals || []).flatMap(v => v.routes)]) x.m = known(x.m); if (o.v === 2) return o; const s = { ...newGame(o.name, o.hub, o.color, 'normal', 'founder', 1990), ...o, v: 2, loans: [], goals: {} }; s.rivals = []; s.nid = o.nid + 1; s.planes = o.planes.map(p => ({ ...p, wear: p.id % 10 / 10, out: 0 })); s.routes = o.routes.map(({ id, a, b, fare, age }) => ({ id, a, b, fare, age })); s.week = 0; s.hist = []; s.news = []; s.events = [];
+function upgrade(o) { if (!o) return o; for (const x of [...o.planes, ...(o.rivals || []).flatMap(v => v.routes)]) x.m = known(x.m); if (o.v === 2) { if (!o.lf) { o.lf = 1; const el = o.week - (o.t0 || 0); for (const l of o.loans || []) { const i = l.rate / YR, x = 1 - l.left * i / l.pay; if (!(x > 0)) continue; const n = -Math.log(x) / Math.log(1 + i); if (Math.abs(n / YR - Math.round(n / YR)) * YR > 0.6) continue; const q = o.planes.find(z => z.id === l.p), of = q && offer(o, q.m), w = Math.min(el, q ? Math.max(0, q.age - (of && of.used ? of.age * YR : 0)) : el / 3); for (let k = 0; k < w && l.left > 0; k++) l.left -= Math.min(l.left, l.pay - l.left * i); } o.loans = (o.loans || []).filter(l => l.left > 1); } if (!o.hubs) { const n = {}; for (const r of o.routes) for (const c of [r.a, r.b]) n[c] = (n[c] || 0) + 1; o.hubs = [o.hub, ...Object.keys(n).filter(c => c !== o.hub && n[c] > GATES).sort((a, b) => n[b] - n[a]).slice(0, 5)]; } return o; } const s = { ...newGame(o.name, o.hub, o.color, 'normal', 'founder', 1990), ...o, hubs: [o.hub], v: 2, loans: [], goals: {} }; s.rivals = []; s.nid = o.nid + 1; s.planes = o.planes.map(p => ({ ...p, wear: p.id % 10 / 10, out: 0 })); s.routes = o.routes.map(({ id, a, b, fare, age }) => ({ id, a, b, fare, age })); s.week = 0; s.hist = []; s.news = []; s.events = [];
   for (const p of pickRivals(s)) mkRival(s, p, 7e7 + 0.4 * netWorth(s)); if (o.debt > 0) { borrow(s, o.debt); s.cash -= o.debt; } delete s.debt; return s; }
-function quick(s, a, b, m, idx) { const d = dist(a, b); if (d > M[m].range || !pairOk(s, a, b)) return null; const n = flights(m, d), cap = n * M[m].seats, D = demand(s, a, b), o = idx[pk(a, b)] || [], rf = refFare(s, d), sv = SVC[s.svc].pax;
-  let bp = -1e18, bf = 1; for (let x = 0.7; x <= 1.7; x += 0.1) { const e = { f: n, cap, q: quality(s.rep), fare: x }; alloc(D, [e, ...o.map(y => ({ ...y }))]); const p = 2 * e.got * (rf * x - sv); if (p > bp) { bp = p; bf = x; } }
-  const a0 = usedAge(s, m); return { profit: bp - 2 * n * flightCost(s, m, d, a0) - M[m].up * ageUp(a0) * MX[s.mx].cost - 9000, fare: bf, rivals: o.length }; }
+function quick(s, a, b, m, idx) { const d = dist(a, b); if (d > M[m].range || !pairOk(s, a, b) || fullGate(s, a, b)) return null; const hub = touch(s, a, b), n = flights(m, d), cap = n * M[m].seats, D = demand(s, a, b), o = idx[pk(a, b)] || [], rf = refFare(s, d), sv = SVC[s.svc].pax;
+  let bp = -1e18, bf = 1; for (let x = 0.7; x <= 1.7; x += 0.1) { const e = { f: n, cap, q: quality(s.rep) * (1 + 0.06 * perk(s, 'loyal')) * (hub ? 1.08 : 1), fare: x }; alloc(D, [e, ...o.map(y => ({ ...y }))]); const p = 2 * e.got * (rf * x - sv); if (p > bp) { bp = p; bf = x; } }
+  const a0 = usedAge(s, m); return { profit: bp - 2 * n * myCost(s, m, d, a0, hub) - M[m].up * ageUp(a0) * MX[s.mx].cost * (1 - 0.1 * perk(s, 'shop')) - 9000, fare: bf, rivals: o.length }; }
 function addRoute(s, a, b, m, n, fare, how = 'cash') { const r = { id: s.nid++, a, b, fare, age: 0 }; s.routes.push(r); for (let i = 0; i < n; i++) addPlane(s, r.id, m, how); return r; }
 const free = (t, id, m) => t.planes.push({ id: t.nid++, m, r: id, age: usedAge(t, m), wear: 0, out: 0 });
 // Yearly average effect on operating profit, before what you pay to finance the planes
@@ -408,6 +420,7 @@ function fcAdd(s, rid, m, how, idx = rivalIndex(s), base = baseFlow(s, 0, idx)) 
   r.fare = b; const c = compute(t, idx); return { d: c.flow - base, fare: b, net: c.R[rid].net }; }
 // What one plane is really worth: cash flow now, less cash flow with it parked and its costs gone
 function worthOf(s, pid, idx = rivalIndex(s)) { const t = clone(s), p = t.planes.find(p => p.id === pid); const now = compute(s, idx); t.planes = t.planes.filter(q => q !== p); const c = compute(t, idx), pay = now.P[pid].pay; return now.op - c.op - pay; }
+const fcHub = (s, c) => forecast(s, t => { t.hubs = [...hubsOf(t), c]; }, 1).d;
 const fcMove = (s, pid, rid, idx, base) => forecast(s, t => { t.planes.find(p => p.id === pid).r = rid; }, 1, idx, base).d;
 function fcTrade(s, pid, m, how, idx, base) { return forecast(s, t => { const p = t.planes.find(p => p.id === pid); if (!tradeQuote(t, p, m, how).ok) rich(t); trade(t, p, m, how); }, 1, idx, base).d; }
 function bestFareNew(s, a, b, m, n) { const idx = rivalIndex(s); return climb(x => { const p = proposal(s, a, b, m, n, x, idx, 0, 99); return p ? p.delta : -1e18; }, 1); }
@@ -429,31 +442,58 @@ const ALLGOALS = [
   { id: 'all', t: 'Reach all 6 continents', pay: 1.5e7, f: s => [conts(s), 6] },
   { id: 'one', t: 'Become the largest airline in the world', pay: 2e7, f: (s, c) => [elapsed(s) > 52 ? 6 - rank(s, c) : 0, 5] }];
 
-const LISTS = { founder: null, regional: ['black', 'five', 'pass', 'slump', 'renew'], islands: ['black', 'five', 'pass', 'slump'], legacy: ['renew', 'slump'], connector: ['pass', 'cont', 'all', 'one'] };
+// Once a year the board offers three ideas and you back one. Each can be taken up to three times.
+const PERKS = { fuel: ['Fuel deal', 'Fuel costs you 8% less, for good.'], crew: ['Quicker turnarounds', 'Airport costs per flight fall 12%, for good.'], loyal: ['Loyalty club', 'Passengers pick you 6% more often, for good.'], conn: ['Smoother connections', 'Carry 25% more connecting demand, for good.'], shop: ['In-house hangar', 'Plane upkeep falls 10%, for good.'], bank: ['Friendly bank', 'New loans cost 1 point less, for good.'], mech: ['Veteran mechanics', 'Breakdowns fall 30%, for good.'],
+  brand: ['Ad campaign', 'Reputation jumps by 15 now, then slowly fades.'], cash: ['Investors', 'Cash in the bank today.'], order: ['Launch customer', '10% off every new plane for 30 weeks.'], freehub: ['Hub grant', 'Your next hub opens for free.'], tour: ['Tourism push', 'Demand at your main hub is 45% higher for 30 weeks.'] };
+const investors = s => Math.max(small(s) ? 2e6 : 4e6, Math.round(0.04 * Math.max(0, netWorth(s)) / 1e5) * 1e5);
+function callBoard(s, rnd) { const L = Object.keys(PERKS).filter(k => perk(s, k) < (k === 'freehub' ? 1 : 3) && !(k === 'freehub' && s.routes.length < 6) && !(k === 'bank' && s.tw === 'noloan') && !(k === 'order' && s.tw === 'used')), o = []; while (o.length < 3) o.push(L.splice(Math.floor(rnd() * L.length), 1)[0]); s.board = o; }
+function backIdea(s, id) { s.board = null; if (id === 'brand') s.rep = Math.min(95, s.rep + 15); else if (id === 'cash') s.cash += investors(s); else if (id === 'order') s.off = s.week + 30; else if (id === 'tour') s.events = [...s.events, { city: s.hub, mult: 1.45, left: 30, label: 'Tourism push' }]; else s.perk = { ...s.perk, [id]: perk(s, id) + 1 }; }
+const fcIdea = (s, id) => forecast(s, t => { backIdea(t, id); }, 0).d;
+// ---------- contracts: one at a time, no penalty for missing it ----------
+function newDeal(s, c, rnd) { const have = cities(s), pay = Math.round((1.5e6 + 2 * Math.max(0, c.flow)) / 1e5) * 1e5, wk = 16 + Math.floor(rnd() * 14), kinds = ['link', 'link', 'cities', 'pax', 'flow', ...(s.routes.some(r => c.R[r.id].comp.length && c.R[r.id].mk < 0.6) ? ['win'] : [])], k = kinds[Math.floor(rnd() * kinds.length)]; let d = null;
+  if (k === 'link') { const L = map(s).filter(x => !have.has(x.id) && onSale(s).some(m => m.price * 0.2 < s.cash + 8 * Math.max(0, c.flow) && m.range >= dist(s.hub, x.id)) && pairOk(s, s.hub, x.id)).sort((a, b) => demand(s, s.hub, b.id) - demand(s, s.hub, a.id)).slice(0, 14); if (L.length) { const x = L[Math.floor(rnd() * L.length)]; d = { k, city: x.id, goal: 1, t: `Start flying to ${x.name}` }; } }
+  if (k === 'cities' || !d && k === 'link') { const n = have.size + 2 + Math.floor(have.size / 12); if (n <= map(s).length) d = { k: 'cities', goal: n, t: `Serve ${n} cities` }; }
+  if (k === 'pax' || !d) { const n = Math.ceil(c.pax * 1.25 / 500) * 500; d = d || { k: 'pax', goal: n, t: `Carry ${n.toLocaleString('en-US')} passengers a week` }; }
+  if (k === 'flow' && c.flow > 5e4) { const n = Math.ceil(c.flow * 1.3 / 5e4) * 5e4; d = { k, goal: n, t: `Make $${n >= 1e6 ? +(n / 1e6).toFixed(2) + 'M' : n / 1e3 + 'k'} a week` }; }
+  if (k === 'win') { const L = s.routes.filter(r => c.R[r.id].comp.length && c.R[r.id].mk < 0.6), r = L[Math.floor(rnd() * L.length)]; d = { k, rid: r.id, goal: Math.min(75, Math.round(c.R[r.id].mk * 100) + 15), t: '' }; d.t = `Win ${d.goal}% of ${C[r.a].name}–${C[r.b].name}`; }
+  s.deal = { ...d, by: s.week + wk, pay }; }
+const dealAt = (s, c) => { const d = s.deal; return !d ? 0 : d.k === 'link' ? +cities(s).has(d.city) : d.k === 'cities' ? cities(s).size : d.k === 'pax' ? Math.round(c.pax) : d.k === 'flow' ? Math.max(0, Math.round(c.flow)) : Math.round(100 * ((c.R[d.rid] || {}).mk || 0)); };
+// ---------- route managers: from 20 routes ----------
+const MGRAT = 20;
+function manage(s, say) { const g = s.mgr; if (!g || s.routes.length < 1) return;
+  if (g.renew) { let n = 0; for (const p of [...s.planes].sort((a, b) => b.age - a.age)) { if (n >= 2 || p.age < 17 * YR) break; if (p.out > 0) continue; const m = latest(s, M[p.m].series, legOf(s, p)); if (!m) continue; for (const how of ['cash', 'loan']) { const q = tradeQuote(s, p, m.id, how); if (q && q.ok && s.cash - q.up > 0.02 * fleetValue(s) + 3e6) { trade(s, p, m.id, how); n++; break; } } } if (n) say(`Fleet manager replaced ${n} old plane${n > 1 ? 's' : ''}.`, 'good'); }
+  if (g.trim && s.eco > 0.92) { const R = compute(s).R; for (const r of [...s.routes]) { const q = R[r.id]; r.neg = q.net < 0 && r.age > 26 && !q.out ? (r.neg || 0) + 1 : 0; if (r.neg < 14) continue; r.neg = 0; const ps = s.planes.filter(p => p.r === r.id);
+      if (ps.length < 2) { for (const p of ps) dropPlane(s, p); s.routes = s.routes.filter(x => x !== r); say(`Route manager closed ${r.a}–${r.b}, which kept losing money.`, 'good'); } else { dropPlane(s, ps.sort((a, b) => b.age - a.age)[0]); say(`Route manager took a plane off ${r.a}–${r.b}, which kept losing money.`, 'good'); } break; } } }
+const LISTS = { daily: ['black', 'five', 'pass'], founder: null, regional: ['black', 'five', 'pass', 'slump', 'renew'], islands: ['black', 'five', 'pass', 'slump'], legacy: ['renew', 'slump'], connector: ['pass', 'cont', 'all', 'one'] };
+const TWISTS = { fuel: 'Fuel costs you 45% more', used: 'Only used planes are for sale', noloan: 'No bank loans, but twice the cash', boom: 'Demand is up 25%', small: 'No plane over 130 seats', lean: 'Half the cash, but two board ideas already backed' };
+function dailyOf(date) { const h = hash('air' + date), H = SCN.daily.hubs, T = Object.keys(TWISTS); return { date, seed: h % 1e9 + 1, hub: H[h % H.length], tw: T[(h >>> 8) % T.length] }; }
+function newDaily(date, name, color) { const D = dailyOf(date), s = newGame(name, D.hub, color, 'normal', 'daily', 2024); Object.assign(s, { seed: D.seed, date, tw: D.tw }); if (D.tw === 'noloan') { s.cash *= 2; s.pay = 'cash'; } if (D.tw === 'lean') { s.cash *= 0.5; s.perk = { fuel: 1, loyal: 1 }; } return s; }
 const goals = s => { const L = LISTS[s.sc || 'founder'], small = sc(s).cash ? 0.3 : 1; return [...ALLGOALS.filter(g => !L || L.includes(g.id)).map(g => ({ ...g, pay: g.pay * small })), { id: 'dyn', pay: 0, ...sc(s).goal }]; };
 const medalAt = (s, w) => { const y = w / YR, i = sc(s).medals.findIndex(m => y <= m); return i < 0 ? null : ['Gold', 'Silver', 'Bronze'][i]; };
 // Between weekly steps, a day pays out a seventh of the current week
 function day(s, flow) { s.cash += flow / 7; s.acc = (s.acc || 0) + flow / 7; }
-function step(s, rnd = Math.random) {
-  const out = [], say = (t, k) => { out.push({ t, k }); s.news.unshift({ w: s.week, t }); s.news.length = Math.min(s.news.length, 40); };
-  s.week++; s.fuel += (s.fuelT - s.fuel) * 0.1 + (rnd() - 0.5) * 0.03; s.fuel = Math.max(0.6, Math.min(2, s.fuel)); s.fuelT += (1 - s.fuelT) * 0.015;
+const mul = n => () => { n = (n + 0x6D2B79F5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const hash = x => { let h = 2166136261; for (const c of String(x)) h = Math.imul(h ^ c.charCodeAt(), 16777619); return h >>> 0; };
+function step(s, rnd = s.seed ? mul(s.seed + s.week * 7919) : Math.random) {
+  const wr = s.seed ? mul(s.seed + s.week * 104729) : rnd, out = [], say = (t, k) => { out.push({ t, k }); s.news.unshift({ w: s.week, t }); s.news.length = Math.min(s.news.length, 40); };
+  s.week++; s.fuel += (s.fuelT - s.fuel) * 0.1 + (wr() - 0.5) * 0.03; s.fuel = Math.max(0.6, Math.min(2, s.fuel)); s.fuelT += (1 - s.fuelT) * 0.015;
   // Boom and bust: a recession every 5 to 8 years lasting 12 to 20 months
-  if (--s.cyc <= 0) { if (s.ecoT > 0.95) { s.ecoT = 0.79 + rnd() * 0.09; s.cyc = 52 + Math.floor(rnd() * 34); say('Recession: people are flying less and banks are lending less.', 'bad'); } else { s.ecoT = 1.03 + rnd() * 0.06; s.cyc = 250 + Math.floor(rnd() * 150); s.slump = 1; say('The economy is recovering.', 'good'); } }
-  s.eco += (s.ecoT - s.eco) * 0.06; s.base += ((s.eco < 0.9 ? 0.032 : 0.05) - s.base) * 0.02 + (rnd() - 0.5) * 0.0008;
+  if (--s.cyc <= 0) { if (s.ecoT > 0.95) { s.ecoT = 0.79 + wr() * 0.09; s.cyc = 52 + Math.floor(wr() * 34); say('Recession: people are flying less and banks are lending less.', 'bad'); } else { s.ecoT = 1.03 + wr() * 0.06; s.cyc = 250 + Math.floor(wr() * 150); s.slump = 1; say('The economy is recovering.', 'good'); } }
+  s.eco += (s.ecoT - s.eco) * 0.06; s.base += ((s.eco < 0.9 ? 0.032 : 0.05) - s.base) * 0.02 + (wr() - 0.5) * 0.0008;
   s.events = s.events.filter(e => --e.left > 0); for (const r of s.routes) r.age++;
   for (const m of MODELS) if (m.from === s.week && !m.core && allowed(s, m)) say(`Now on sale: the ${m.name}, ${m.seats} seats and ${m.range.toLocaleString('en-US')} km range.`, 'good');
   for (const m of MODELS) if (m.from === s.week && m.core && allowed(s, m)) { const b = MODELS.find(x => x.series === m.series && x.gen === m.gen - 1); if (b) say(`Now on sale: the ${m.name}, about ${Math.round(100 - 100 * m.eff / b.eff)}% cheaper to fly per seat than the ${b.name}.`, 'good'); };
-  let brk = 0, forced = 0;
+  manage(s, say); let brk = 0, forced = 0;
   for (const p of [...s.planes]) { p.age++; const y = p.age / YR; if (p.out > 0) continue;
     if (p.age >= MAXAGE) { s.cash += planeValue(p); s.planes.splice(s.planes.indexOf(p), 1); forced++; continue; } if (!p.r) continue;
     p.wear += (1 + y * 0.03) / 80; if (p.wear >= 1) { p.wear = 0; p.out = 2; continue; }
-    if (rnd() < 0.0011 * (1 + (y / 6) ** 2) * MX[s.mx].brk * (0.5 + p.wear)) { const c = M[p.m].price * 0.012 * (1 + y / 10); s.cash -= c; p.earn = (p.earn || 0) - c; p.out = 2; p.brk = (p.brk || 0) + 1; brk++; s.rep -= Math.max(0.25, 5 / Math.max(4, s.planes.length)); if (s.planes.length < 15) { const r = s.routes.find(r => r.id === p.r); say(`Breakdown on ${r.a}–${r.b}: a ${y < 1 ? 'new' : Math.floor(y) + '-year-old'} ${M[p.m].name} is out for 2 weeks. Repairs $${(c / 1e6).toFixed(1)}M.`, 'bad'); } } }
+    if (rnd() < 0.0011 * (1 + (y / 6) ** 2) * MX[s.mx].brk * (1 - 0.3 * perk(s, 'mech')) * (0.5 + p.wear)) { const c = M[p.m].price * 0.012 * (1 + y / 10); s.cash -= c; p.earn = (p.earn || 0) - c; p.out = 2; p.brk = (p.brk || 0) + 1; brk++; s.rep -= Math.max(0.25, 5 / Math.max(4, s.planes.length)); if (s.planes.length < 15) { const r = s.routes.find(r => r.id === p.r); say(`Breakdown on ${r.a}–${r.b}: a ${y < 1 ? 'new' : Math.floor(y) + '-year-old'} ${M[p.m].name} is out for 2 weeks. Repairs $${(c / 1e6).toFixed(1)}M.`, 'bad'); } } }
   if (forced) say(`${forced} plane${forced > 1 ? 's' : ''} hit the 25-year limit and had to retire.`, 'bad');
-  if (elapsed(s) > 10 && s.routes.length && rnd() < 0.045) { const mine = [...cities(s)], c = mine[Math.floor(rnd() * mine.length)], q = rnd();
+  if (elapsed(s) > 10 && s.routes.length && wr() < 0.045) { const mine = [...cities(s)], c = mine[Math.floor(wr() * mine.length)], q = wr();
     if (q < 0.35) { s.events.push({ city: c, mult: 1.45, left: 14, label: 'Tourism boom' }); say(`Tourism boom in ${C[c].name}: demand up 45% for 14 weeks.`, 'good'); }
-    else if (s.sc === 'islands' && q < 0.7) { const L = mine.filter(isl), x = L[Math.floor(rnd() * L.length)] || c; s.events.push({ city: x, mult: 0.12, left: 5, label: 'Hurricane' }); s.cash -= 4e5; say(`Hurricane hits ${C[x].name}: almost no traffic for 5 weeks.`, 'bad'); }
+    else if (s.sc === 'islands' && q < 0.7) { const L = mine.filter(isl), x = L[Math.floor(wr() * L.length)] || c; s.events.push({ city: x, mult: 0.12, left: 5, label: 'Hurricane' }); s.cash -= 4e5; say(`Hurricane hits ${C[x].name}: almost no traffic for 5 weeks.`, 'bad'); }
     else if (q < 0.65) { s.events.push({ city: c, mult: 0.35, left: 4, label: 'Strike' }); say(`Ground crew strike in ${C[c].name}: demand down 65% for 4 weeks.`, 'bad'); }
-    else { const up = rnd() < 0.62; s.fuelT = up ? 1.4 + rnd() * 0.4 : 0.72; say(up ? 'Oil supply shock: fuel prices are climbing.' : 'Oil glut: fuel prices are falling.', up ? 'bad' : 'good'); } }
+    else { const up = wr() < 0.62; s.fuelT = up ? 1.4 + wr() * 0.4 : 0.72; say(up ? 'Oil supply shock: fuel prices are climbing.' : 'Oil glut: fuel prices are falling.', up ? 'bad' : 'good'); } }
   // Rivals fly the week, and each rethinks its network every 4 weeks
   const idx = fullIndex(s); let top = null;
   for (const rv of [...s.rivals]) { let p = -3e4 - 7e3 * rv.routes.length - 1500 * rivPlanes(rv) ** 1.5 - rv.debt * (s.base + 0.03) / YR, px = 0;
@@ -462,13 +502,19 @@ function step(s, rnd = Math.random) {
     if (elapsed(s) > 100 && rv.debt > 1.15 * rivFleet(rv) + 1e7) { s.rivals.splice(s.rivals.indexOf(rv), 1); s.entry.push(s.week + 40 + Math.floor(rnd() * 60)); say(`${rv.name} has gone bankrupt. Its markets are open.`, 'good'); } }
   if (s.entry.length && s.entry[0] <= s.week) { s.entry.shift(); const P = (sc(s).pool || POOL).filter(p => !s.rivals.some(r => r.name === p[0])), p = P[Math.floor(rnd() * P.length)]; const avg = s.rivals.reduce((t, r) => t + rivWorth(r), 0) / Math.max(1, s.rivals.length); mkRival(s, p, Math.max(sc(s).rcash ? 4e7 : 1.5e8, 0.45 * avg)); say(`New airline: ${p[0]} launches from ${C[p[1]].name} with deep pockets.`, 'bad'); }
   if (s.auto) { const x = rivalIndex(s), t = clone(s); for (const q of s.routes) if ((q.id + s.week) % 8 === 0 || (q.age < 20 && (q.id + s.week) % 3 === 0)) { const u = t.routes.find(z => z.id === q.id); u.fare = q.fare = climb(f => { u.fare = f; return compute(t, x).op; }, q.fare, 1); } }
-  const c = compute(s, rivalIndex(s)); s.cash += c.flow - (s.acc || 0); s.acc = 0; for (const p of s.planes) { p.earn = (p.earn || 0) + (c.P[p.id] ? c.P[p.id].profit : 0); if (p.out > 0) p.out--; } // days already paid out part of this week for (const l of s.loans) l.left -= Math.min(l.left, l.pay - l.left * l.rate / YR); s.loans = s.loans.filter(l => l.left > 1);
+  const c = compute(s, rivalIndex(s)); s.cash += c.flow - (s.acc || 0); s.acc = 0; for (const p of s.planes) { p.earn = (p.earn || 0) + (c.P[p.id] ? c.P[p.id].profit : 0); if (p.out > 0) p.out--; }
+  for (const l of s.loans) l.left -= Math.min(l.left, l.pay - l.left * l.rate / YR); s.loans = s.loans.filter(l => l.left > 1);
   const n = s.planes.length, avg = n ? s.planes.reduce((t, p) => t + p.age, 0) / n / YR : 0, tgt = SVC[s.svc].rep - 1.6 * Math.max(0, avg - 5) - (s.mx ? 0 : 3); s.rep += (tgt - s.rep) * 0.025; s.rep = Math.max(5, Math.min(95, s.rep));
   s.pax += c.pax; s.conn += c.connPax; if (elapsed(s) > 52 && rank(s, c) === 1) s.top++; else s.top = Math.max(0, s.top - 3);
   if (s.week % 4 === 0) { s.hist.push([Math.round(c.flow), Math.round(netWorth(s))]); if (s.hist.length > 520) s.hist.shift(); }
   s.inrow = c.flow > 0 && (s.sc !== 'islands' || [...cities(s)].filter(isl).length > 15) ? (s.inrow || 0) + 1 : 0;
-  for (const g of goals(s)) if (!s.goals[g.id]) { const [a, b] = g.f(s, c); if (a >= b) { s.goals[g.id] = s.week; s.cash += g.pay; say(`Goal reached: ${g.t}.` + (g.pay ? ` Bonus $${g.pay < 1e6 ? Math.round(g.pay / 1e3) + 'k' : +(g.pay / 1e6).toFixed(1) + 'M'}.` : ''), g.id === 'dyn' ? 'win' : 'good'); } }
-  if (!s.goals.dyn && !s.late && elapsed(s) >= sc(s).medals[2] * YR) { s.late = 1; say('Time is up for a medal.', 'time'); }
+  for (const g of goals(s)) if (!s.goals[g.id] && !g.open) { const [a, b] = g.f(s, c); if (a >= b) { s.goals[g.id] = s.week; s.cash += g.pay; say(`Goal reached: ${g.t}.` + (g.pay ? ` Bonus $${g.pay < 1e6 ? Math.round(g.pay / 1e3) + 'k' : +(g.pay / 1e6).toFixed(1) + 'M'}.` : ''), g.id === 'dyn' ? 'win' : 'good'); } }
+  if (s.routes.length && !s.over) { const e = elapsed(s);
+    if (s.deal) { if (dealAt(s, c) >= s.deal.goal) { s.cash += s.deal.pay; s.dealn = (s.dealn || 0) + 1; say(`Contract done: ${s.deal.t}. You earn $${+(s.deal.pay / 1e6).toFixed(1)}M.`, 'good'); s.deal = null; s.dealw = s.week + 3; } else if (s.week >= s.deal.by || s.deal.k === 'win' && !s.routes.some(r => r.id === s.deal.rid)) { say(`Contract expired: ${s.deal.t}.`, 'bad'); s.deal = null; s.dealw = s.week + 3; } }
+    else if (s.week >= (s.dealw || 0) && e >= 2) { newDeal(s, c, rnd); say(`New contract: ${s.deal.t} for $${+(s.deal.pay / 1e6).toFixed(1)}M.`, 'deal'); }
+    if (!s.board && (e === 13 || e > 0 && e % 52 === 0) && !(sc(s).days && e >= sc(s).days)) { callBoard(s, rnd); say('The board is meeting.', 'board'); } }
+  if (sc(s).days && !s.done && elapsed(s) >= sc(s).days) { s.done = Math.round(netWorth(s)); say('Three years are up.', 'daily'); }
+  if (!sc(s).days && !s.goals.dyn && !s.late && elapsed(s) >= sc(s).medals[2] * YR) { s.late = 1; say('Time is up for a medal.', 'time'); }
   const floor = -(4e6 + 0.04 * fleetValue(s)); if (s.cash < 0 && !s.warn) { s.warn = 1; say('You are overdrawn. Sell a plane, cut a route or borrow before the bank steps in.', 'bad'); } if (s.cash > 0) s.warn = 0;
   if (s.cash < floor) { let sold = 0; // the bank sells your worst earners at a discount before it gives up on you
     const val = p => p.r ? c.R[p.r].profit / c.R[p.r].n : -1e9 + p.age;
@@ -477,5 +523,5 @@ function step(s, rnd = Math.random) {
   if (s.cash < floor || (s.cash < 0 && !s.planes.length)) { s.over = true; say('The bank has grounded your airline.', 'bad'); }
   return { c, out, brk };
 }
-root.Sim = { YR, CITIES, C, CONT, MODELS, M, Y0, legOf, SCN, sc, map, pairOk, elapsed, goals, medalAt, DIFF, MX, SVC, STY, POOL, onSale, latest, offer, market, costOf, tradeQuote, trade, tradeGain, service, serviceFee, rentOf, dist, refFare, demand, compute, rivalIndex, cities, openFee, planeValue, fleetValue, netWorth, debt, credit, creditLimit, leased, leaseCap, borrow, repay, upfront, weekly, rent, canGet, newNeeded, dropPlane, dropFee, replacePlane, routeOf, newGame, upgrade, quick, addRoute, addPlane, proposal, bestFareNew, bestFare, withPlane, rivFleet, rivPlanes, rivWorth, buyout, takeover, world, rank, day, moveGain, addGain, baseFlow, fcAdd, worthOf, fcRoute, fcPlane, fcMove, fcTrade, step };
+root.Sim = { YR, CITIES, C, CONT, MODELS, M, Y0, legOf, SCN, sc, map, pairOk, elapsed, goals, medalAt, DIFF, MX, SVC, STY, POOL, onSale, latest, offer, market, costOf, tradeQuote, trade, tradeGain, service, serviceFee, rentOf, dist, refFare, demand, compute, rivalIndex, cities, openFee, planeValue, fleetValue, netWorth, debt, credit, creditLimit, leased, leaseCap, borrow, repay, upfront, weekly, rent, canGet, newNeeded, dropPlane, dropFee, replacePlane, routeOf, newGame, upgrade, quick, addRoute, addPlane, proposal, bestFareNew, bestFare, withPlane, rivFleet, rivPlanes, rivWorth, buyout, takeover, world, rank, day, GATES, hubsOf, isHub, routesAt, fullGate, hubMax, hubCost, hubWeek, hubWhy, openHub, fcHub, PERKS, perk, investors, callBoard, backIdea, fcIdea, dealAt, MGRAT, MGRFEE, TWISTS, dailyOf, newDaily, moveGain, addGain, baseFlow, fcAdd, worthOf, fcRoute, fcPlane, fcMove, fcTrade, step };
 })(typeof window === 'undefined' ? globalThis : window);
