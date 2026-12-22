@@ -70,7 +70,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const money=n=>{const a=Math.abs(n),s=n<0?'−':'';return s+'$'+(a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e8?(a/1e6).toFixed(0)+'M':a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?Math.round(a/1e3)+'k':Math.round(a))};
 const num=n=>Math.round(n).toLocaleString('en-US'),pm=n=>`<b class="${n<0?'bad':'good'}">${n>0?'+':''}${money(n)}</b>`;
 const COL=['#e23d1b','#d6187f','#6a35c9','#ffc21a'],KEY='airline-route-map-1',SPW=4;
-let s=null,res=null,speed=0,view={t:'start'},draft={name:'Meridian Air',color:COL[0],hub:'SFO',diff:'normal',sc:'founder'},prop=null,busy=false,anim=0,acc=0,sure='';
+let s=null,res=null,speed=0,view={t:'start'},draft={name:'Meridian Air',color:COL[0],hub:'SFO',diff:'normal',sc:'founder',year:2024},prop=null,busy=false,anim=0,acc=0,sure='';
 // ---------- map ----------
 const Y=lat=>-1.25*Math.asinh(Math.tan(.8*lat*Math.PI/180))*180/Math.PI;
 for(const c of S.CITIES){c.x=c.lon;c.y=Y(c.lat)}
@@ -127,7 +127,7 @@ function tap(x,y){let b=null,bd=26;for(const c of S.map(Q()))for(const k of wrap
  if(!s)return;let q=null,qd=16;for(const r of s.routes)for(const k of wraps())for(const p of arc(r.a,r.b)){const d=Math.hypot(sx(p[0]+k)-x,sy(p[1])-y);if(d<qd){qd=d;q=r}}
  if(q)show({t:'route',id:q.id});else if(view.t!=='home')show({t:'home'})}
 // ---------- panels ----------
-const starts={};function start(id){const key=draft.sc+id;if(key in starts)return starts[key];const t=S.newGame('',id,'','normal',draft.sc);let b=[];for(const c of S.map(t))if(c.id!==id)for(const m of S.onSale(t)){if(S.openFee(t,id,c.id)+S.upfront(m.id,'loan')>t.cash)continue;const q=S.quick(t,id,c.id,m.id,{});if(q)b.push(q.profit-S.weekly(t,m.id,'loan')*1.5)}b.sort((x,y)=>y-x);const v=b.slice(0,4).reduce((t,x)=>t+Math.max(0,x),0);return starts[key]=v>(draft.sc==='founder'?9e4:3e4)?v:0}
+const starts={};function start(id){const key=draft.sc+id+draft.year;if(key in starts)return starts[key];const t=S.newGame('',id,'','normal',draft.sc,draft.year);let b=[];for(const c of S.map(t))if(c.id!==id)for(const m of S.onSale(t)){if(S.openFee(t,id,c.id)+S.upfront(m.id,'loan')>t.cash)continue;const q=S.quick(t,id,c.id,m.id,{});if(q)b.push(q.profit-S.weekly(t,m.id,'loan')*1.5)}b.sort((x,y)=>y-x);const v=b.slice(0,4).reduce((t,x)=>t+Math.max(0,x),0);return starts[key]=v>(draft.sc==='founder'?9e4:3e4)?v:0}
 const sale=()=>S.onSale(s).filter(m=>S.latest(s,m.series)===m),HOW={loan:'Loan',cash:'Cash',lease:'Lease'};
 function ideas(from,n){const o=[],idx=S.rivalIndex(s),L=sale();for(const c of S.map(s)){if(c.id===from||S.routeOf(s,from,c.id)||!S.pairOk(s,from,c.id))continue;let b=null;for(const m of L){const q=S.quick(s,from,c.id,m.id,idx);if(!q)continue;const net=q.profit-S.weekly(s,m.id,s.pay);if(net<=0)continue;const fee=S.openFee(s,from,c.id),ok=S.canGet(s,m.id,1,s.pay,fee),v=(ok?1:0)+net/m.price;if(!b||v>b.v)b={c,m:m.id,net,q,cost:fee+S.newNeeded(s,m.id,1)*S.upfront(m.id,s.pay),ok,v}}if(b)o.push(b)}return o.sort((a,b)=>b.v-a.v).slice(0,n)}
 const ideaRows=(from,n)=>ideas(from,n).map(i=>`<button class="row" data-do="prop" data-a="${from}" data-b="${i.c.id}" data-m="${i.m}"><span><b>${from===s.hub?'':from+' to '}${i.c.name}</b><small>${S.M[i.m].name}, ${money(i.cost)} up front${i.ok?'':', out of reach'}${i.q.rivals?`, ${i.q.rivals} rival${i.q.rivals>1?'s':''}`:''}</small></span><span>${pm(i.net)}<small>after payments</small></span></button>`).join('')||'<p class="dim">Nothing here covers its payments right now. Try another city, or wait for better times.</p>';
@@ -146,6 +146,7 @@ start(){const z=S.SCN[draft.sc],q=z.file?0:start(draft.hub),lv=draft.sc!=='found
  <div class="chips" style="margin-top:8px">${Object.entries(S.SCN).map(([k,x])=>`<button class="scn" data-do="scn" data-k="${k}" aria-pressed="${k===draft.sc}"><b>${x.name}</b><small>${x.tag}</small>${md[k]?`<small class="medal">${md[k].m} in year ${md[k].y}</small>`:''}</button>`).join('')}</div>
  <p style="margin:8px 0 0">${z.blurb}</p><p class="dim" style="margin-top:4px">Gold in ${z.medals[0]} years, silver in ${z.medals[1]}, bronze in ${z.medals[2]}.</p>
  ${z.file?'':`<h3>Hub</h3><div class="chips">${(z.hubs||['SFO','JFK','LHR','DXB','SIN','HND','IST','ORD']).filter(i=>start(i)>0).map(i=>`<button data-do="hub" data-id="${i}" aria-pressed="${i===draft.hub}">${C[i].name}</button>`).join('')}</div>`}
+ ${z.file?'':`<h3>Start year</h3>${seg('year',draft.year,[[2024,'2024',"Today's planes"],[1990,'1990','New models over time']])}`}
  <h3>Difficulty</h3>${seg('diff',draft.diff,Object.entries(S.DIFF).map(([k,d])=>[k,d.name]))}
  <h3><label for="name">Airline name</label></h3><input type="text" id="name" maxlength="24" value="${esc(draft.name)}">
  <div class="lab"><span>Route colour</span><div class="sw">${COL.map((c,i)=>`<button data-do="col" data-c="${i}" style="background:${c}" aria-label="${['Vermilion','Magenta','Violet','Yellow'][i]}" aria-pressed="${c===draft.color}"></button>`).join('')}</div></div>
@@ -222,14 +223,14 @@ function load(k){try{const x=JSON.parse(localStorage.getItem(slot(k)));return x&
 function enter(x){s=x;res=S.compute(s);speed=0;show({t:'home'});const n=[...S.cities(s)];fit(n.slice(0,12))}
 const A={
  col:d=>{draft.color=COL[d.c];render()},hub:d=>{draft.hub=d.id;render();fit([d.id])},
- begin:()=>{if(load(draft.sc)&&sure!=='begin'){sure='begin';return render()}enter(S.newGame(draft.name.trim()||'Meridian Air',draft.hub,draft.color,draft.diff,draft.sc));if(s.routes.length)save()},resume:()=>enter(load(draft.sc)),
+ begin:()=>{if(load(draft.sc)&&sure!=='begin'){sure='begin';return render()}enter(S.newGame(draft.name.trim()||'Meridian Air',draft.hub,draft.color,draft.diff,draft.sc,draft.year));if(s.routes.length)save()},resume:()=>enter(load(draft.sc)),
  scn:d=>{draft.sc=d.k;const z=S.SCN[d.k];sure='';draft.hub=z.hub||'SFO';render();d.k==='founder'||z.file?fit([draft.hub]):fit(S.map({sc:d.k}).map(c=>c.id))},
  menu:()=>{save();leave()},
  copy:async()=>{save();const o={game:KEY,medals:medals(),saves:{}};for(const k in S.SCN){const x=load(k);if(x)o.saves[k]=x}if(s&&!s.over)o.saves[s.sc||'founder']=s;const n=Object.keys(o.saves).length;try{await navigator.clipboard.writeText(JSON.stringify(o));toast(`Copied ${n} saved airline${n===1?'':'s'}. Paste the code in the other copy.`)}catch{speed=0;hud();const t=document.createElement('textarea');t.id='out';t.rows=3;t.readOnly=true;t.value=JSON.stringify(o);$('#sheet .btns:last-child').after(t);t.focus();t.select();t.scrollIntoView();toast('Copying was blocked. Select all of the text in the box and copy it.')}},
  paste:()=>{let n=0;try{const o=JSON.parse($('#code').value.trim());if(o.game!==KEY)throw 0;const ok=x=>x&&(x.v===1||x.v===2)&&C[x.hub]&&COL.includes(x.color)&&Array.isArray(x.routes)&&x.routes.every(r=>C[r.a]&&C[r.b])&&Array.isArray(x.planes);
   for(const k in o.saves)if(S.SCN[k]&&ok(o.saves[k])){localStorage.setItem(slot(k),JSON.stringify(o.saves[k]));n++}const a=medals();for(const k in o.medals||{}){const m=o.medals[k];if(S.SCN[k]&&['Gold','Silver','Bronze'].includes(m.m)&&m.y>0&&(!a[k]||m.y<a[k].y))a[k]={m:m.m,y:+m.y,d:''}}localStorage.setItem(MK,JSON.stringify(a))}catch{}
   if(n)$('#code').value='';render();toast(n?`Loaded ${n} saved airline${n===1?'':'s'}. Pick a scenario to continue.`:"That isn't a complete save code. Copy it again and paste all of it.")},
- diff:d=>{draft.diff=d.k;render()},pay:d=>{s.pay=d.k;render()},mx:d=>{s.mx=+d.k;render();save()},svc:d=>{s.svc=+d.k;render();save()},
+ diff:d=>{draft.diff=d.k;render()},year:d=>{draft.year=+d.k;if(!start(draft.hub))draft.hub=S.SCN[draft.sc].hub||'SFO';render()},pay:d=>{s.pay=d.k;render()},mx:d=>{s.mx=+d.k;render();save()},svc:d=>{s.svc=+d.k;render();save()},
  rival:d=>show({t:'rival',id:+d.id}),buy:()=>{if(sure!=='buy'){sure='buy';return render()}const n=rname(view.id).name;if(S.takeover(s,view.id)){show({t:'routes'});toast(`${n} is yours. Check its fleet and routes.`);save()}},
  swap:d=>{const p=s.planes.find(p=>p.id===+d.id),o=p&&p.age>260;if(p&&S.replacePlane(s,p,s.pay)&&o)s.renewed=1;render();save()},swapall:d=>{let n=0;for(const p of s.planes.filter(p=>p.m===d.m&&p.age>624).sort((a,b)=>b.age-a.age)){if(!S.replacePlane(s,p,s.pay))break;n++}if(n){s.renewed=1;toast(`Replaced ${n} plane${n>1?'s':''}.`)}render();save()},
  allfare:()=>{for(const r of s.routes)r.fare=S.bestFare(s,r.id);render();save();toast('Every fare is repriced.')},
@@ -257,7 +258,7 @@ function frame(t){const dt=Math.min(.1,(t-was)/1000);was=t;if(s&&speed){if(!stil
  if(goal){const k=1-Math.exp(-dt*7);for(const i of['x','y','z'])cam[i]+=(goal[i]-cam[i])*k;if(Math.abs(goal.z-cam.z)<.01&&Math.abs(goal.x-cam.x)<.05)goal=null}draw();requestAnimationFrame(frame)}
 const home=()=>{const n=s?[...S.cities(s)]:[draft.hub];fit(prop?[prop.a,prop.b]:n.slice(0,12))};let lastW=innerWidth;addEventListener('resize',()=>{size();if(innerWidth!==lastW){lastW=innerWidth;home()}});new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&s)save()});
-function boot(d){d=d||{};if(d.draft)draft=d.draft;size();paint();if(d.s){enter(S.upgrade(d.s))}else render();if(!s)fit([draft.hub],true);requestAnimationFrame(frame)}
+function boot(d){d=d||{};if(d.draft)draft={...draft,...d.draft};size();paint();if(d.s){enter(S.upgrade(d.s))}else render();if(!s)fit([draft.hub],true);requestAnimationFrame(frame)}
 window.claude?.hot?.snapshot?.(()=>({s,draft}));
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
 }</script><script>
