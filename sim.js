@@ -333,6 +333,8 @@ const ALLGOALS = [
 const LISTS = { founder: null, regional: ['black', 'five', 'pass', 'slump', 'renew'], islands: ['black', 'five', 'pass', 'slump'], legacy: ['renew', 'slump'], connector: ['pass', 'cont', 'all', 'one'] };
 const goals = s => { const L = LISTS[s.sc || 'founder'], small = sc(s).cash ? 0.3 : 1; return [...ALLGOALS.filter(g => !L || L.includes(g.id)).map(g => ({ ...g, pay: g.pay * small })), { id: 'dyn', pay: 0, ...sc(s).goal }]; };
 const medalAt = (s, w) => { const y = w / YR, i = sc(s).medals.findIndex(m => y <= m); return i < 0 ? null : ['Gold', 'Silver', 'Bronze'][i]; };
+// Between weekly steps, a day pays out a seventh of the current week
+function day(s, flow) { s.cash += flow / 7; s.acc = (s.acc || 0) + flow / 7; }
 function step(s, rnd = Math.random) {
   const out = [], say = (t, k) => { out.push({ t, k }); s.news.unshift({ w: s.week, t }); s.news.length = Math.min(s.news.length, 40); };
   s.week++; s.fuel += (s.fuelT - s.fuel) * 0.1 + (rnd() - 0.5) * 0.03; s.fuel = Math.max(0.6, Math.min(2, s.fuel)); s.fuelT += (1 - s.fuelT) * 0.015;
@@ -359,7 +361,7 @@ function step(s, rnd = Math.random) {
     rv.cash += p; const spare = rv.cash - 5e7 - 0.18 * rivFleet(rv); if (spare > 0) rv.cash -= spare * 0.04; rv.profit = p; rv.wk = (rv.wk || 0) + 1; rv.pax = px; if ((s.week + rv.t) % 4 === 0) rivalThink(s, rv, idx, say, rnd);
     if (elapsed(s) > 100 && rv.debt > 1.15 * rivFleet(rv) + 1e7) { s.rivals.splice(s.rivals.indexOf(rv), 1); s.entry.push(s.week + 40 + Math.floor(rnd() * 60)); say(`${rv.name} has gone bankrupt. Its markets are open.`, 'good'); } }
   if (s.entry.length && s.entry[0] <= s.week) { s.entry.shift(); const P = (sc(s).pool || POOL).filter(p => !s.rivals.some(r => r.name === p[0])), p = P[Math.floor(rnd() * P.length)]; const avg = s.rivals.reduce((t, r) => t + rivWorth(r), 0) / Math.max(1, s.rivals.length); mkRival(s, p, Math.max(sc(s).rcash ? 4e7 : 1.5e8, 0.45 * avg)); say(`New airline: ${p[0]} launches from ${C[p[1]].name} with deep pockets.`, 'bad'); }
-  const c = compute(s, rivalIndex(s)); s.cash += c.flow; for (const l of s.loans) l.left -= Math.min(l.left, l.pay - l.left * l.rate / YR); s.loans = s.loans.filter(l => l.left > 1);
+  const c = compute(s, rivalIndex(s)); s.cash += c.flow - (s.acc || 0); s.acc = 0; // days already paid out part of this week for (const l of s.loans) l.left -= Math.min(l.left, l.pay - l.left * l.rate / YR); s.loans = s.loans.filter(l => l.left > 1);
   const n = s.planes.length, avg = n ? s.planes.reduce((t, p) => t + p.age, 0) / n / YR : 0, tgt = SVC[s.svc].rep - 1.6 * Math.max(0, avg - 5) - (s.mx ? 0 : 3); s.rep += (tgt - s.rep) * 0.025; s.rep = Math.max(5, Math.min(95, s.rep));
   s.pax += c.pax; s.conn += c.connPax; if (elapsed(s) > 52 && rank(s, c) === 1) s.top++; else s.top = 0;
   if (s.week % 4 === 0) { s.hist.push([Math.round(c.flow), Math.round(netWorth(s))]); if (s.hist.length > 520) s.hist.shift(); }
@@ -374,5 +376,5 @@ function step(s, rnd = Math.random) {
   if (s.cash < floor || (s.cash < 0 && !s.planes.length)) { s.over = true; say('The bank has grounded your airline.', 'bad'); }
   return { c, out, brk };
 }
-root.Sim = { YR, CITIES, C, CONT, MODELS, M, Y0, legOf, SCN, sc, map, pairOk, elapsed, goals, medalAt, DIFF, MX, SVC, STY, POOL, onSale, latest, dist, refFare, demand, compute, rivalIndex, cities, openFee, planeValue, fleetValue, netWorth, debt, credit, creditLimit, leased, leaseCap, borrow, repay, upfront, weekly, rent, canGet, newNeeded, dropPlane, dropFee, replacePlane, routeOf, newGame, upgrade, quick, addRoute, addPlane, proposal, bestFareNew, bestFare, withPlane, rivFleet, rivPlanes, rivWorth, buyout, takeover, world, rank, step };
+root.Sim = { YR, CITIES, C, CONT, MODELS, M, Y0, legOf, SCN, sc, map, pairOk, elapsed, goals, medalAt, DIFF, MX, SVC, STY, POOL, onSale, latest, dist, refFare, demand, compute, rivalIndex, cities, openFee, planeValue, fleetValue, netWorth, debt, credit, creditLimit, leased, leaseCap, borrow, repay, upfront, weekly, rent, canGet, newNeeded, dropPlane, dropFee, replacePlane, routeOf, newGame, upgrade, quick, addRoute, addPlane, proposal, bestFareNew, bestFare, withPlane, rivFleet, rivPlanes, rivWorth, buyout, takeover, world, rank, day, step };
 })(typeof window === 'undefined' ? globalThis : window);

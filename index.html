@@ -30,8 +30,8 @@ h2,h3,p{margin:0}h2{font-size:24px;line-height:1.1;font-weight:600}h3{font-size:
 </style>
 <canvas id="map" aria-label="World map of your airline's routes. Every action is also in the panels."></canvas>
 <header id="hud" hidden>
- <div><b id="cash"></b><span>cash</span></div><div><b id="prof"></b><span>cash flow</span></div><div id="datebox"><b id="date"></b><span id="fuel"></span></div>
- <div id="speed" role="group" aria-label="Game speed"><button data-s="0" aria-label="Pause"><svg width="14" height="14" fill="currentColor"><path d="M1 0h4v14H1zM9 0h4v14H9z"/></svg></button><button data-s="1" aria-label="Normal speed">1×</button><button data-s="3" aria-label="Fast">3×</button></div>
+ <div><b id="cash"></b><span>cash</span></div><div><b id="prof"></b><span>per week</span></div><div id="datebox"><b id="date"></b><span id="fuel"></span></div>
+ <div id="speed" role="group" aria-label="Game speed"><button id="play" aria-label="Play or pause"></button><button id="rate" aria-label="Change speed">1×</button></div>
 </header>
 <div id="toast" role="status"></div>
 <style>
@@ -69,13 +69,13 @@ const $=q=>document.querySelector(q),S=Sim,C=S.C,cv=$('#map'),g=cv.getContext('2
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const money=n=>{const a=Math.abs(n),s=n<0?'−':'';return s+'$'+(a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e8?(a/1e6).toFixed(0)+'M':a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?Math.round(a/1e3)+'k':Math.round(a))};
 const num=n=>Math.round(n).toLocaleString('en-US'),pm=n=>`<b class="${n<0?'bad':'good'}">${n>0?'+':''}${money(n)}</b>`;
-const COL=['#e23d1b','#d6187f','#6a35c9','#ffc21a'],KEY='airline-route-map-1',SPW=4;
-let s=null,res=null,speed=0,view={t:'start'},draft={name:'Meridian Air',color:COL[0],hub:'SFO',diff:'normal',sc:'founder',year:2024},prop=null,busy=false,anim=0,acc=0,sure='';
+const COL=['#e23d1b','#d6187f','#6a35c9','#ffc21a'],KEY='airline-route-map-1',SPD=4,RATES=[1,3,7];
+let s=null,res=null,speed=0,rate=1,view={t:'start'},draft={name:'Meridian Air',color:COL[0],hub:'SFO',diff:'normal',sc:'founder',year:2024},prop=null,busy=false,anim=0,acc=0,sure='';
 // ---------- map ----------
 const Y=lat=>-1.25*Math.asinh(Math.tan(.8*lat*Math.PI/180))*180/Math.PI;
 for(const c of S.CITIES){c.x=c.lon;c.y=Y(c.lat)}
 const land=new Path2D;for(const r of LAND){for(let i=0;i<r.length;i+=2)land[i?'lineTo':'moveTo'](r[i]/10,Y(r[i+1]/10));land.closePath()}
-const Q=()=>s||{sc:draft.sc},Yr=w=>S.Y0+(w/52|0);
+const Q=()=>s||{sc:draft.sc},Yr=w=>S.Y0+(w/52|0),MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),dt8=(w,d=0)=>{const t=new Date(Date.UTC(2023,0,1+w%52*7+d));return`${MON[t.getUTCMonth()]} ${t.getUTCDate()}, ${Yr(w)}`};
 let W=1,H=1,dpr=1,cam={x:-40,y:-20,z:3},goal=null,pal={};
 const wide=()=>innerWidth>=760;
 function area(){const top=s?60:0;return wide()?{x:0,y:top,w:W-370,h:H-top}:{x:0,y:top,w:W,h:H-top-$('#dock').offsetHeight}}
@@ -101,7 +101,7 @@ function draw(){
  if(s)for(const rv of s.rivals){const on=view.t==='rival'&&view.id===rv.id;if(view.t==='rival'&&!on)continue;g.strokeStyle=rv.color;g.lineWidth=on?2.6:1.1;g.globalAlpha=on?1:.42;for(const r of rv.routes)for(const k of ks){line(arc(r.a,r.b),k);g.stroke()}g.globalAlpha=1}
  if(s)for(const r of s.routes){const p=arc(r.a,r.b),q=res.R[r.id],w=1.6+Math.min(4,Math.sqrt((q.local+q.conn)/900));for(const k of ks){g.globalAlpha=(sel&&sel!==r.id)||view.t==='rival'?.4:1;line(p,k);g.strokeStyle=pal.paper;g.lineWidth=w+2.4;g.stroke();g.strokeStyle=col;g.lineWidth=w;g.setLineDash(q.profit<0?[5,6]:[]);g.stroke();g.setLineDash([]);g.globalAlpha=1}}
  if(prop)for(const k of ks){line(arc(prop.a,prop.b),k);g.strokeStyle=pal.ink;g.lineWidth=3;g.setLineDash([2,7]);g.stroke();g.setLineDash([])}
- if(s)for(const r of s.routes){const p=arc(r.a,r.b),d=res.R[r.id].d,ps=s.planes.filter(x=>x.r===r.id&&!(x.out>0));ps.slice(0,8).forEach((pl,i)=>{const T=6+d/900;let t=((anim/T+i/ps.length*2+pl.id*.137)%2);const back=t>1;if(back)t=2-t;t=Math.min(47.99,t*48);const j=t|0,f=t-j,A=p[j],B=p[j+1],x=A[0]+(B[0]-A[0])*f,y=A[1]+(B[1]-A[1])*f,an=Math.atan2(B[1]-A[1],B[0]-A[0])+(back?Math.PI:0),z=.62+S.M[pl.m].seats/800;
+ if(s)for(const r of s.routes){const p=arc(r.a,r.b),d=res.R[r.id].d,ps=s.planes.filter(x=>x.r===r.id&&!(x.out>0));ps.slice(0,8).forEach((pl,i)=>{const T=18+d/280;let t=((anim/T+i/ps.length*2+pl.id*.137)%2);const back=t>1;if(back)t=2-t;t=Math.min(47.99,t*48);const j=t|0,f=t-j,A=p[j],B=p[j+1],x=A[0]+(B[0]-A[0])*f,y=A[1]+(B[1]-A[1])*f,an=Math.atan2(B[1]-A[1],B[0]-A[0])+(back?Math.PI:0),z=.62+S.M[pl.m].seats/800;
   for(const k of ks){const X=sx(x+k),Yy=sy(y);if(X<-20||X>W+20)continue;g.save();g.translate(X+2,Yy+4);g.rotate(an);g.scale(z,z);g.globalAlpha=.25;g.fillStyle='#000';const J=/^(wren|piper)/.test(pl.m)?tprop:jet;g.fill(J);g.restore();g.save();g.translate(X,Yy);g.rotate(an);g.scale(z,z);g.lineWidth=2.4;g.strokeStyle=pal.ink;g.stroke(J);g.fillStyle='#fff';g.fill(J);g.restore()}})}
  // cities, biggest first, labels only where they fit
  const pick=view.t==='city'?view.id:prop?.a,boxes=[],A=area();const order=[...S.map(Q())].sort((a,b)=>(rank(b)-rank(a)));
@@ -160,7 +160,7 @@ home(){const first=!s.routes.length,G=S.goals(s),win=G[G.length-1],nx=G.find(x=>
  return`<h2>${esc(s.name)}</h2>${first?'<p style="margin-top:4px">Pick your first route. The clock starts when it opens.</p>'+(s.sc&&s.sc!=='founder'?g0:''):`<p class="dim">Number ${S.rank(s,res)} of ${s.rivals.length+1} airlines. ${mood()}, reputation ${Math.round(s.rep)}</p>`+g0}
  ${al.length?`<h3>Needs attention</h3>${al.join('')}`:''}
  <h3>Best routes from ${C[s.hub].name}</h3>${ideaRows(s.hub,first?5:4)}
- ${s.news.length?`<h3>News</h3>${s.news.slice(0,7).map(n=>`<p style="margin:4px 0"><span class="dim">${Yr(n.w)} W${n.w%52+1}</span> ${esc(n.t)}</p>`).join('')}`:''}`},
+ ${s.news.length?`<h3>News</h3>${s.news.slice(0,7).map(n=>`<p style="margin:4px 0"><span class="dim">${dt8(n.w)}</span> ${esc(n.t)}</p>`).join('')}`:''}`},
 city(){const c=C[view.id],on=S.cities(s).has(c.id),rs=s.routes.filter(r=>r.a===c.id||r.b===c.id),ev=s.events.find(e=>e.city===c.id),riv=s.rivals.filter(r=>r.routes.some(q=>q.a===c.id||q.b===c.id));
  return head(c.name,`${c.id}, ${S.CONT[c.cont]}, ${c.pop}M people`)+(ev?`<p class="${ev.mult>1?'good':'bad'}">${ev.label}: ${ev.left} weeks left</p>`:'')+(riv.length?`<p class="dim">Rivals here: ${riv.map(r=>esc(r.name)).join(', ')}</p>`:'')+(res.hubs[c.id]?`<p style="margin-top:6px"><b>${num(res.hubs[c.id])}</b> of your passengers a week change planes here.</p>`:'')+
  (on?`<p style="margin-top:8px">Tap another city on the map to plan a route, or pick one:</p>${ideaRows(c.id,6)}`:`<button class="go" data-do="prop" data-a="${s.hub}" data-b="${c.id}">Plan ${C[s.hub].name} to ${c.name}</button>`)+
@@ -213,7 +213,7 @@ const TABS=[['home','Home'],['routes','Routes'],['fleet','Fleet'],['rivals','Riv
 function render(){if(s)res=S.compute(s);const sh=$('#sheet'),top=sh.scrollTop,f=document.activeElement?.id,ch=[...sh.querySelectorAll('.chips')].map(e=>e.scrollLeft);if(s?.over)view={t:'over'};
  sh.innerHTML=V[view.t]();sh.scrollTop=top;sh.querySelectorAll('.chips').forEach((e,i)=>e.scrollLeft=ch[i]||0);if(f&&sh.querySelector('#'+f))$('#'+f).focus({preventScroll:true});
  $('#hud').hidden=$('#tabs').hidden=!s;if(!s)return;$('#tabs').innerHTML=TABS.map(([k,t])=>`<button data-do="tab" data-t="${k}" aria-pressed="${k===view.t||(k==='rivals'&&view.t==='rival')||(k==='routes'&&view.t==='route')}">${t}</button>`).join('');hud()}
-function hud(){$('#cash').textContent=money(s.cash);$('#cash').className=s.cash<0?'bad':'';const p=$('#prof');p.textContent=(res.flow>0?'+':'')+money(res.flow);p.className=res.flow<0?'bad':'good';$('#date').textContent=`${Yr(s.week)} W${s.week%52+1}`;$('#fuel').textContent=`fuel ${Math.round(s.fuel*100)}%`;document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===speed))}
+function hud(){$('#cash').textContent=money(s.cash);$('#cash').className=s.cash<0?'bad':'';const p=$('#prof');p.textContent=(res.flow>0?'+':'')+money(res.flow);p.className=res.flow<0?'bad':'good';$('#date').textContent=dt8(s.week,s.day||0);$('#fuel').textContent=`fuel ${Math.round(s.fuel*100)}%`;const pl=$('#play');pl.setAttribute('aria-pressed',!speed);pl.setAttribute('aria-label',speed?'Pause':'Play');pl.innerHTML=speed?'<svg width="14" height="14" fill="currentColor"><path d="M1 0h4v14H1zM9 0h4v14H9z"/></svg>':'<svg width="14" height="14" fill="currentColor"><path d="M2 0l11 7L2 14z"/></svg>';$('#rate').textContent=rate+'×';$('#rate').setAttribute('aria-label',`Speed ${rate} times. Tap to change`)}
 function toast(t){const p=document.createElement('p');p.textContent=t;const box=$('#toast');box.append(p);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>p.remove(),3400)}
 const slot=k=>k&&k!=='founder'?KEY+'-'+k:KEY,MK=KEY+'-medals';
 function medals(){try{return JSON.parse(localStorage.getItem(MK))||{}}catch{return{}}}
@@ -237,7 +237,7 @@ const A={
  home:()=>show({t:'home'}),tab:d=>show({t:d.t}),route:d=>show({t:'route',id:+d.id}),prop:d=>propose(d.a,d.b,d.m),
  model:d=>{prop.m=d.m;prop.fare=S.bestFareNew(s,prop.a,prop.b,prop.m,prop.n);render()},n:d=>{prop.n=Math.max(1,Math.min(10,prop.n+ +d.n));prop.fare=S.bestFareNew(s,prop.a,prop.b,prop.m,prop.n);render()},
  nbest:()=>{prop.fare=S.bestFareNew(s,prop.a,prop.b,prop.m,prop.n);render()},
- open:()=>{const{a,b,m,n,fare}=prop,fee=S.openFee(s,a,b);if(!S.canGet(s,m,n,s.pay,fee))return;const first=!s.routes.length;s.cash-=fee;const r=S.addRoute(s,a,b,m,n,fare,s.pay);if(first)speed=1;show({t:'route',id:r.id});toast(first?'First flight is away. The clock is running.':`${a}–${b} is open.`);save()},
+ open:()=>{const{a,b,m,n,fare}=prop,fee=S.openFee(s,a,b);if(!S.canGet(s,m,n,s.pay,fee))return;const first=!s.routes.length;s.cash-=fee;const r=S.addRoute(s,a,b,m,n,fare,s.pay);if(first)speed=rate;show({t:'route',id:r.id});toast(first?'First flight is away. The clock is running.':`${a}–${b} is open.`);save()},
  rbest:()=>{const r=s.routes.find(r=>r.id===view.id);r.fare=S.bestFare(s,r.id);render();save()},
  addp:d=>{if(!S.canGet(s,d.m,1,s.pay))return;S.addPlane(s,view.id,d.m,s.pay);render();save()},unp:d=>{const p=s.planes.find(p=>p.r===view.id&&p.m===d.m);if(p)p.r=null;render();save()},
  close:()=>{if(sure!=='close'){sure='close';return render()}const id=view.id;s.planes.forEach(p=>{if(p.r===id)p.r=null});s.routes=s.routes.filter(r=>r.id!==id);show({t:'routes'});toast('Route closed. Its planes are idle.');save()},
@@ -250,11 +250,12 @@ $('#sheet').addEventListener('input',e=>{const v=e.target.value;if(e.target.id==
 $('#sheet').addEventListener('change',e=>{if(e.target.type==='range'){render();save()}});
 // while a slider is held, refresh the figures around it but keep the slider itself
 function live(){res=S.compute(s);const t=document.createElement('div');t.innerHTML=V[view.t]();for(const q of['.nums','.nums + p','label b','.go']){const a=$('#sheet '+q),b=t.querySelector(q);if(a&&b)a.innerHTML=b.innerHTML}hud()}
-$('#speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!s.routes.length&&b.dataset.s!=='0')return toast('Open your first route to start the clock.');speed=+b.dataset.s;hud()});
-addEventListener('keydown',e=>{if(e.key===' '&&s?.routes.length&&!e.target.closest('button,input')){e.preventDefault();speed=speed?0:1;hud()}if(e.key==='Escape'&&s&&!s.over)show({t:'home'})});
-function week(){const{out}=S.step(s);let end='';for(const o of out){if(o.k==='win')end='win';else if(o.k==='time')end='time';toast(o.t)}if(end){speed=0;view={t:end};prop=null;if(end==='win')award();save()}if(s.over)speed=0;if(!busy)render();else{res=S.compute(s);hud()}if(s.week%2===0||s.over)save()}
+$('#speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='rate'){rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];if(speed)speed=rate}else{if(!s.routes.length)return toast('Open your first route to start the clock.');speed=speed?0:rate}hud()});
+addEventListener('keydown',e=>{if(e.key===' '&&s?.routes.length&&!e.target.closest('button,input')){e.preventDefault();speed=speed?0:rate;hud()}if(e.key==='Escape'&&s&&!s.over)show({t:'home'})});
+function day(){s.day=(s.day||0)+1;if(s.day>=7){s.day=0;return week()}S.day(s,res.flow);if(!busy&&['new','route','fleet','money','home'].includes(view.t))render();else hud()}
+function week(){const{out}=S.step(s);let end='';for(const o of out){if(o.k==='win')end='win';else if(o.k==='time')end='time';toast(o.t)}if(end){speed=0;view={t:end};prop=null;if(end==='win')award();save()}if(s.over)speed=0;if(!busy)render();else{res=S.compute(s);hud()}save()}
 let was=performance.now();
-function frame(t){const dt=Math.min(.1,(t-was)/1000);was=t;if(s&&speed){if(!still.matches)anim+=dt*(speed>1?1.8:1);acc+=dt*speed;if(acc>=SPW){acc=0;week()}}
+function frame(t){const dt=Math.min(.1,(t-was)/1000);was=t;if(s&&speed){if(!still.matches)anim+=dt*(speed>3?1.7:speed>1?1.3:1);acc+=dt*speed;if(acc>=SPD){acc=0;day()}}
  if(goal){const k=1-Math.exp(-dt*7);for(const i of['x','y','z'])cam[i]+=(goal[i]-cam[i])*k;if(Math.abs(goal.z-cam.z)<.01&&Math.abs(goal.x-cam.x)<.05)goal=null}draw();requestAnimationFrame(frame)}
 const home=()=>{const n=s?[...S.cities(s)]:[draft.hub];fit(prop?[prop.a,prop.b]:n.slice(0,12))};let lastW=innerWidth;addEventListener('resize',()=>{size();if(innerWidth!==lastW){lastW=innerWidth;home()}});new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&s)save()});
